@@ -60,7 +60,10 @@ function isEnabledEnv(value: string | undefined): boolean {
 }
 
 function isDisabled(): boolean {
-  return isEnabledEnv(process.env.HERMES_WEB_UI_DISABLE_MCP_AUTOINJECT)
+  // hermes-web (v0.1): auto-injection is OFF by default. The web UI must
+  // never write the Hermes profile's config.yaml. Upstream behavior can be
+  // opted back in with HERMES_WEB_UI_ENABLE_MCP_AUTOINJECT=1.
+  return !isEnabledEnv(process.env.HERMES_WEB_UI_ENABLE_MCP_AUTOINJECT)
 }
 
 function allowTransientAutoinject(): boolean {
