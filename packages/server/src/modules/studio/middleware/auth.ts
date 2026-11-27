@@ -1,6 +1,6 @@
 import { gatewayProtocol, gatewayToken } from '../public/model-gateway-adapters'
 import { authenticateInternalModelCredential } from '../public/provider-account'
-import { ownedPersonTaskSession } from '../services/person/task-chat'
+// hermes-web v0.2: person task-chat ownership removed (person services deleted); worker refs no longer resolve.
 import { isPersonSession, isPrivatePersonSession, ownsPersonSession } from '../contracts/person-session'
 import { getSession } from '../repositories/session-store'
 import { handleSessionShareHttp } from '../services/session-shares/http-access'
@@ -495,10 +495,7 @@ export async function requireUserJwt(ctx: Context, next: Next): Promise<void> {
   }
 
   if (workerRefs.length) {
-    try { for (const id of workerRefs) ownedPersonTaskSession(user.id, id) }
-    catch { ctx.status = 404; ctx.body = { error: 'Session not found' }; return }
-    ctx.state.personTaskRead = workerRefs[0]
-    ctx.state.personSession = getSession(workerRefs[0])
+    ctx.status = 404; ctx.body = { error: 'Session not found' }; return
   }
   if (personRefs.some(id => !ownsPersonSession(user.id, getSession(id)))) {
     ctx.status = 404; ctx.body = { error: 'Session not found' }; return

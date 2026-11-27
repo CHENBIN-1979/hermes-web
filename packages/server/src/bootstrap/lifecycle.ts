@@ -1,13 +1,9 @@
-import { codingAgentRunManager } from '../modules/coding-agents/services/runtime/run-manager'
-import { shutdownDshManagement } from '../modules/coding-agents/services/dsh/management'
-import { shutdownDshPluginOperations } from '../modules/coding-agents/services/dsh/plugins'
 import { forceStopManagedGateways, shutdownManagedGateways } from '../modules/hermes/services/gateway/runner'
 import { closeDb } from '../modules/studio/infrastructure/database'
 import { logger } from '../modules/studio/public/logging'
 import { shutdownLocalSttRuntime } from '../modules/studio/services/voice/stt/local-model-manager'
 import { stopOutboundRelayClient } from '../modules/studio/public/global-agent'
 import { stopAppRelayClient } from '../modules/studio/services/app-relay/client'
-import { closeGlobalEkkoAgent } from '../modules/ekko/services/manager'
 import { stopChatWebhookDispatcher } from '../modules/studio/services/webhooks'
 import { shutdownSocialMessageRuntimes } from '../modules/studio/services/social-messages'
 
@@ -68,7 +64,7 @@ async function runShutdownStep(name: string, step: () => void | Promise<void>): 
 
 export function createShutdownHandler(
   server: any,
-  groupChatServer?: any,
+  socketIo?: any,
   chatRunServer?: any,
   agentBridgeManager?: any,
   additionalSteps: AdditionalShutdownStep[] = [],
@@ -109,12 +105,7 @@ export function createShutdownHandler(
             logger.warn(err, 'Failed to force-stop agent bridge during shutdown timeout')
           }
         }
-        try {
-          void shutdownDshPluginOperations()
-          codingAgentRunManager.shutdown()
-        } catch (err) {
-          logger.warn(err, 'Failed to force-stop coding agent processes during shutdown timeout')
-        }
+        // hermes-web v0.2: coding-agent process trees removed from this fork.
         process.exit(exitCode)
       }, getShutdownForceExitMs())
 
@@ -133,8 +124,7 @@ export function createShutdownHandler(
           logger.info('[shutdown] leaving managed gateways running')
         }
 
-        await runShutdownStep('DSH plugin operations', shutdownDshPluginOperations)
-        await runShutdownStep('DSH management host', shutdownDshManagement)
+        // hermes-web v0.2: DSH plugin/management hosts removed with coding-agents.
         await runShutdownStep('Local STT runtime', shutdownLocalSttRuntime)
         await runShutdownStep('Social message runtimes', shutdownSocialMessageRuntimes)
 
@@ -144,10 +134,7 @@ export function createShutdownHandler(
         if (chatRunServer) await runShutdownStep('ChatRunSocket', () => chatRunServer.close())
         await runShutdownStep('Chat webhook dispatcher', () => stopChatWebhookDispatcher())
 
-        // These runtimes own the most likely long-lived descendants (PTYs,
-        // watchers, exec jobs, and coding agents), so begin their teardown
-        // before waiting on relays and network servers.
-        await runShutdownStep('Coding agent hidden sessions', () => codingAgentRunManager.shutdown())
+        // hermes-web v0.2: coding-agent hidden sessions removed with coding-agents.
 
         for (const step of additionalSteps) {
           await runShutdownStep(step.name, step.close)
@@ -168,9 +155,8 @@ export function createShutdownHandler(
 
         // Disconnect Socket.IO before HTTP server to prevent hanging, and wait
         // for adapter/namespace cleanup instead of racing process.exit().
-        if (groupChatServer) {
-          await runShutdownStep('Group chat agents', () => groupChatServer.agentClients.disconnectAll())
-          await runShutdownStep('Socket.IO', () => groupChatServer.getIO().close())
+        if (socketIo) {
+          await runShutdownStep('Socket.IO', () => socketIo.close())
         }
 
         const servers = Array.isArray(server) ? server : [server].filter(Boolean)
@@ -186,7 +172,6 @@ export function createShutdownHandler(
           ))).then(() => undefined))
         }
       } finally {
-        await runShutdownStep('Global Ekko agent', () => closeGlobalEkkoAgent())
         await runShutdownStep('Database', () => closeDb())
         clearTimeout(forceExitTimer)
         logger.info({ durationMs: Date.now() - shutdownStartedAt }, 'Shutdown cleanup complete')

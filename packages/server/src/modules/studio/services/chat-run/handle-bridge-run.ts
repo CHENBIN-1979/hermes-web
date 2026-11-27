@@ -1,7 +1,6 @@
 import { withSocketProviderAccount } from '../../public/provider-account'
 import { studioSessionAccount } from '../../contracts/runs/usage'
-import { isPrivatePersonSession } from '../../contracts/person-session'
-import { requirePersonWorkspace } from '../person/workspace'
+// hermes-web v0.2: person workspace removed; all runs resolve the Hermes workspace.
 import { completeRunUsage } from '../../repositories/run-usage-store'
 import { hermesStudioMcpCapabilities } from './studio-mcp'
 import { withTaskPlanTurnContext } from '../task-plan-runs'
@@ -55,7 +54,7 @@ import { buildOutboundRunEvent } from './resume-payload'
 import { writeModelRunProfileToken } from './model-run-prompt'
 import type { AuthenticatedUser } from '../../public/auth'
 import { ensureHermesRunWorkspace } from './workspace'
-import { observeRunChatPetEvent } from '../../public/pet-events'
+// hermes-web v0.2: pet-event observer import removed (public/pet-events.ts deleted).
 import { completeWorkspaceRunCheckpoint, startWorkspaceRunCheckpoint } from './workspace-diff-tracker'
 
 const BRIDGE_USAGE_FLUSH_DELAY_MS = 200
@@ -511,8 +510,7 @@ async function handleBridgeRunImpl(
   const requestedWorkspace = callbackContext
     ? callbackContext.workspace
     : sessionRow?.workspace || data.workspace
-  const workspace = isPrivatePersonSession(session_id)
-    ? requirePersonWorkspace(String(requestedWorkspace || '')) : await ensureHermesRunWorkspace(profile, requestedWorkspace)
+  const workspace = await ensureHermesRunWorkspace(profile, requestedWorkspace)
   const shouldEmitWorkspaceUpdate = Boolean(workspace && !sessionRow?.workspace)
   if (sessionRow && !sessionRow.workspace) updateSession(session_id, { workspace })
   const sessionModel = callbackContext?.model || sessionRow?.model || ''
@@ -572,7 +570,6 @@ async function handleBridgeRunImpl(
   state.bridgePendingAssistantContent = ''
   state.bridgeAssistantMessageId = undefined
   state.finalizeRunUsage = undefined
-  state.nativeUsageSource = undefined
   state.bridgePendingReasoningContent = ''
   state.bridgePendingToolCallMarkup = ''
   state.bridgeToolCounter = 0
@@ -656,7 +653,6 @@ async function handleBridgeRunImpl(
   }
   const emit = (event: string, payload: any) => {
     const tagged = { ...payload, session_id }
-    observePetEvent(profile, event, tagged)
     data.onEvent?.(event, tagged)
     const outbound = buildOutboundRunEvent(event, tagged)
     nsp.to(`session:${session_id}`).emit(event, outbound)
@@ -1047,7 +1043,6 @@ export async function resumeBridgeRun(
 
   const emit = (event: string, payload: any) => {
     const tagged = { ...payload, session_id: sessionId }
-    observePetEvent(profile, event, tagged)
     args.onEvent?.(event, tagged)
     const outbound = buildOutboundRunEvent(event, tagged)
     nsp.to(`session:${sessionId}`).emit(event, outbound)
@@ -1174,13 +1169,7 @@ export async function resumeBridgeRun(
   }
 }
 
-function observePetEvent(profile: string, event: string, payload: Record<string, unknown>): void {
-  try {
-    observeRunChatPetEvent(profile, event, payload)
-  } catch (err) {
-    logger.debug(err, '[chat-run-socket] failed to update pet state')
-  }
-}
+// hermes-web v0.2: pet-state observer removed with the desktop-pet surface.
 
 async function refreshFinalContextUsage(args: {
   sessionId: string

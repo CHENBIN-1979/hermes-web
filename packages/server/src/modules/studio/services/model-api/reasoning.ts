@@ -2,7 +2,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { config } from '../../public/config'
-import type { AgentReasoning } from '../../../../../../ekko-agent/src/model/types'
+// hermes-web v0.2: ekko-agent package removed; gateway types now live locally in ./agent-types
+import type { AgentReasoning } from './agent-types'
 import { ModelApiError } from './errors'
 
 const PREFIX = 'ekko_r1.'

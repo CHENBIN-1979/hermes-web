@@ -1,9 +1,10 @@
+// hermes-web v0.2: studio plugin-agent system removed; plugin-side registry entries are inert, builtin path kept.
 import type { AgentMode, AgentScopedModel, AgentStatus, PluginIdentity } from '../../contracts/plugins'
-import type { PluginAgentRuntime } from '../plugins/agent-runtime'
-import { isPluginAgentId } from '../plugins/agent-runtime'
-import { PluginError } from '../plugins/errors'
+import { PluginError } from './errors'
 
-export { isPluginAgentId } from '../plugins/agent-runtime'
+export function isPluginAgentId(id: unknown): boolean {
+  return typeof id === 'string' && id.startsWith('plugin:')
+}
 export interface AgentDescriptor {
   installGuideUrl?: string
   id: string; name: string; vendor: string; description: string; icon: string; origin: 'builtin' | 'plugin'; pluginId?: string
@@ -23,41 +24,31 @@ export interface BuiltinAgentServices {
   mcpServers?(profile: string, tokenFile: string): Record<string, Record<string, unknown>>
 }
 let builtin: BuiltinAgentServices | undefined
-let plugins: () => PluginAgentRuntime[] = () => []
 export function configureBuiltinAgents(services: BuiltinAgentServices) { builtin = services }
-export function configurePluginAgents(provider: () => PluginAgentRuntime[]) { plugins = provider }
-export function pluginAgentRuntimes() { return plugins() }
-export function pluginAgent(id: string) {
-  if (!isPluginAgentId(id)) throw new PluginError('Invalid plugin Agent id')
-  const agent = plugins().find(value => value.id === id)
-  if (!agent) throw new PluginError('Agent plugin is disabled or unavailable', 'AGENT_UNAVAILABLE', 409)
-  return agent
-}
 export function agentDescriptors(): AgentDescriptor[] {
-  return [...(builtin?.list() || []), ...plugins().map(agent => agent.descriptor())]
+  return builtin?.list() || []
 }
 export function agentDescriptor(id: string) { return agentDescriptors().find(agent => agent.id === id) }
 function core(id: string) {
   if (!builtin || !builtin.list().some(agent => agent.id === id)) throw new PluginError('Unknown Agent', 'AGENT_NOT_FOUND', 404)
   return builtin
 }
-export async function agentStatus(id: string, identity: PluginIdentity, signal?: AbortSignal): Promise<AgentStatus> {
-  return isPluginAgentId(id) ? pluginAgent(id).status(identity, signal) : core(id).status(id)
+export async function agentStatus(id: string, _identity: PluginIdentity, _signal?: AbortSignal): Promise<AgentStatus> {
+  return core(id).status(id)
 }
-export async function agentModels(id: string, identity: PluginIdentity, refresh = false) {
-  return isPluginAgentId(id) ? pluginAgent(id).models(identity, refresh) : core(id).models(id, refresh)
+export async function agentModels(id: string, _identity: PluginIdentity, refresh = false) {
+  return core(id).models(id, refresh)
 }
-export async function agentSettings(id: string, identity: PluginIdentity) {
-  return isPluginAgentId(id) ? pluginAgent(id).settings(identity) : core(id).settings(id)
+export async function agentSettings(id: string, _identity: PluginIdentity) {
+  return core(id).settings(id)
 }
-export async function agentCheckUpdate(id: string, identity: PluginIdentity) {
-  return isPluginAgentId(id) ? pluginAgent(id).checkUpdate(identity) : core(id).checkUpdate(id)
+export async function agentCheckUpdate(id: string, _identity: PluginIdentity) {
+  return core(id).checkUpdate(id)
 }
-export async function agentUpgrade(id: string, identity: PluginIdentity, input: { version: string; expectedVersion: string }) {
-  return isPluginAgentId(id) ? pluginAgent(id).upgrade(identity, input) : core(id).upgrade(id, input)
+export async function agentUpgrade(id: string, _identity: PluginIdentity, input: { version: string; expectedVersion: string }) {
+  return core(id).upgrade(id, input)
 }
-export async function agentRemove(id: string, identity: PluginIdentity, input: { expectedVersion: string }) {
-  if (isPluginAgentId(id)) return pluginAgent(id).remove(identity, input)
+export async function agentRemove(id: string, _identity: PluginIdentity, input: { expectedVersion: string }) {
   const services = core(id)
   if (!services.remove) throw new PluginError('Agent removal is unavailable', 'AGENT_UNSUPPORTED', 400)
   return services.remove(id, input)
@@ -73,7 +64,7 @@ export function scopedAgentModel(input: Parameters<BuiltinAgentServices['scopedM
   return builtin.scopedModel(input)
 }
 
-export function pluginAgentMode(id: string, mode: AgentMode): boolean { return !!agentDescriptor(id)?.modes.includes(mode) }
-export function pluginAgentIsGlobalOnly(id: unknown): boolean { return isPluginAgentId(id) && pluginAgentMode(id, 'global') && !pluginAgentMode(id, 'scoped') }
-export async function closePluginAgentSession(sessionId: string) { await Promise.allSettled(plugins().map(agent => agent.closeSession(sessionId))) }
+export function pluginAgentMode(_id: string, _mode: AgentMode): boolean { return false }
+export function pluginAgentIsGlobalOnly(_id: unknown): boolean { return false }
+export async function closePluginAgentSession(_sessionId: string): Promise<void> {}
 export function pluginAgentMcpServers(profile: string, tokenFile: string) { return builtin?.mcpServers?.(profile, tokenFile) || {} }

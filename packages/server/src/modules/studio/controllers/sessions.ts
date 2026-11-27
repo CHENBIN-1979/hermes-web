@@ -1,9 +1,5 @@
-import { personDisplayMessages, personDisplayPage, personDisplayMetadata, PERSON_DISPLAY_PROJECTION } from '../services/chat-run/person-display'
-import { personConversationFlows, personConversationTimeline } from '../services/person/flow-conversation'
-import { isPersonSession, isPrivatePersonSession, ownsPersonSession } from '../contracts/person-session'
-import { isNativeCodingAgent } from '../contracts/agents/native-coding-agents'
+// hermes-web v0.2: person display/flows/service imports removed (person surface deleted).
 import { withRunUsage } from '../public/usage'
-import { withPersonTaskReturns } from '../services/person/service'
 import { businessEvents } from '../services/webhooks/business-events'
 import { publishSessionRemoval } from '../services/notifications/session-removal'
 import { getUsagePricing, saveUsagePricing, validateUsagePricing } from '../services/usage/usage-pricing'
@@ -14,7 +10,7 @@ import { authorizeSessionShare, authorizeShareFile } from '../services/session-s
 import { sessionShareService } from '../services/session-shares/service'
 import { getSessionTaskPlans } from '../services/task-plans'
 import { getSessionTasks, listSessionTaskItems, setSessionTaskStatus, SessionTasksError } from '../services/session-tasks'
-import { historySessionSource, isBuiltinEkkoAgent } from '../contracts/history-source'
+import { historySessionSource } from '../contracts/history-source'
 import {
   deleteHermesSessionForProfile,
   getHermesCliSession,
@@ -26,9 +22,6 @@ import {
   listHermesSessionSummaries,
   listHermesSessionSummaryGroups,
   notifyHermesSessionModelChanged,
-  stopCodingAgentSessionRun,
-  invalidateCodingAgentSessionRuntime,
-  validateCodingAgentModelEffort,
 } from '../public/session-agent-runtime'
 import {
   listSessions as localListSessions,
@@ -67,7 +60,7 @@ import {
   normalizeWindowsWorkspacePath,
   useWindowsDriveWorkspaceMode,
 } from '../services/files/workspace-path'
-import { getGroupChatServer } from './group-chat'
+// hermes-web v0.2: group-chat server removed; no room-scoped pending deletions anymore.
 import { logger } from '../public/logging'
 import { isHermesAgentAvailable } from '../public/agent-status-registry'
 import { listUserProfiles } from '../public/users'
@@ -89,12 +82,11 @@ import { copyFile, mkdir, readFile, readdir, rm as fsRm, stat as fsStat, writeFi
 import { normalize as pathNormalize, resolve as pathResolve } from 'path'
 
 function getPendingDeletedSessionIds(): Set<string> {
-  return getGroupChatServer()?.getStorage().getPendingDeletedSessionIds() || new Set<string>()
+  return new Set<string>()
 }
 
 function filterPendingDeletedSessions<T extends { id: string }>(items: T[]): T[] {
   const pendingIds = getPendingDeletedSessionIds()
-  items = items.filter(item => !isPrivatePersonSession(item.id))
   if (pendingIds.size === 0) return items
   return items.filter(item => !pendingIds.has(item.id))
 }
@@ -159,9 +151,6 @@ function filterByAllowedProfiles<T>(ctx: any, items: T[]): T[] {
 }
 
 function denySessionAccess(ctx: any, session: any | null | undefined): boolean {
-  if (ctx.method === 'GET' && ctx.state?.personTaskRead === session?.id) return false
-  if (isPersonSession(session?.id) && ownsPersonSession(ctx.state?.user?.id, session)) return false
-  if (isPrivatePersonSession(session?.id)) { ctx.status = 404; ctx.body = { error: 'Session not found' }; return true }
   if (!session || canAccessProfile(ctx, session.profile)) return false
   ctx.status = 403
   ctx.body = { error: `Profile "${session.profile || 'default'}" is not available for this user` }
@@ -243,13 +232,8 @@ function mergeHermesHistorySessions(
 }
 
 function isProviderAgentSession(session?: { source?: string | null; agent?: string | null; agent_session_id?: string | null } | null): boolean {
-  return session?.source === 'builtin_agent' || isBuiltinEkkoAgent(session?.agent) || session?.source === 'coding_agent' ||
-    session?.agent === 'claude' ||
-    session?.agent === 'codex' ||
-    session?.agent === 'pi' ||
-    session?.agent === 'grok' ||
-    session?.agent === 'opencode' ||
-    (session?.agent === 'cursor' || (session?.agent === 'antigravity' || isNativeCodingAgent(session?.agent))) ||
+  // hermes-web v0.2: coding-agent/Ekko agent-name checks dropped; legacy rows still skip Hermes deletion.
+  return session?.source === 'builtin_agent' || session?.source === 'coding_agent' ||
     Boolean(session?.agent_session_id)
 }
 
@@ -480,7 +464,7 @@ export async function getConversationMessages(ctx: any) {
     return
   }
   if (denySessionAccess(ctx, detail)) return
-  const messages = personDisplayMessages(detail.id, detail.messages || [])
+  const messages = (detail.messages || [])
     .filter(m => {
       if (humanOnly && m.role !== 'user' && m.role !== 'assistant') return false
       if (!m.content) return false
@@ -787,9 +771,7 @@ export async function search(ctx: any) {
   }
 }
 
-function personDisplaySession<T extends { id: string; messages?: any[] }>(session: T): T {
-  return isPersonSession(session.id) ? personDisplayPage(session.id, { ...personDisplayMetadata(session), messages: withPersonTaskReturns(session.id, withRunUsage(session.id, session.messages || [])) }) : session
-}
+// hermes-web v0.2: person display projection removed; sessions return raw messages.
 
 export async function get(ctx: any) {
   const session = localGetSessionDetail(ctx.params.id)
@@ -802,7 +784,7 @@ export async function get(ctx: any) {
   if (ctx.state?.sessionShare) {
     delete session.parent_title; delete session.parent_last_message; delete session.parent_last_message_role
   }
-  ctx.body = { session: personDisplaySession(session) }
+  ctx.body = { session }
 }
 
 export async function listWorkspaceRunChanges(ctx: any) {
@@ -1194,7 +1176,7 @@ export async function getContext(ctx: any) {
   }
   if (denySessionAccess(ctx, session)) return
 
-  const messages = cleanSessionContextMessages(personDisplayMessages(session.id, session.messages || []))
+  const messages = cleanSessionContextMessages(session.messages || [])
   ctx.body = {
     session_id: session.id,
     profile: session.profile || null,
@@ -1219,7 +1201,7 @@ export async function getHermesSession(ctx: any) {
   const localSessionProfile = (localSession?.profile || 'default') as string
   if (localSession && isHermesHistorySessionSource(localSession.source) && (!profile || localSessionProfile === profile)) {
     if (denySessionAccess(ctx, localSession)) return
-    ctx.body = { session: personDisplaySession(localSession) }
+    ctx.body = { session: localSession }
     return
   }
 
@@ -1376,9 +1358,9 @@ function messageDeletionSession(ctx: any) {
     return null
   }
   if (!['cli', 'api_server', 'desktop', 'builtin_agent'].includes(session.source)
-    || (session.agent && session.agent !== 'hermes' && !isBuiltinEkkoAgent(session.agent))) {
+    || (session.agent && session.agent !== 'hermes')) {
     ctx.status = 400
-    ctx.body = { error: 'Message deletion is supported for Hermes and Ekko chat sessions' }
+    ctx.body = { error: 'Message deletion is supported for Hermes chat sessions' }
     return null
   }
   return session
@@ -1421,14 +1403,8 @@ export async function remove(ctx: any) {
   const sessionId = ctx.params.id
   const existing = localGetSession(sessionId)
   if (denySessionAccess(ctx, existing)) return
-  if (isPersonSession(sessionId) && existing) {
-    const { deletePersonConversation } = await import('../services/person/conversations')
-    ctx.body = { ok: true, ...await deletePersonConversation(ctx.state.user.id, sessionId, existing.history_revision) }
-    return
-  }
   const hermesProfile = requestedProfile(ctx) || existing?.profile || getActiveProfileName()
   const providerAgentSession = isProviderAgentSession(existing)
-  if (providerAgentSession) stopCodingAgentSessionRun(sessionId, { reportClosed: false })
   const hermes = providerAgentSession
     ? { attempted: false, deleted: false, profile: hermesProfile }
     : await deleteHermesSessionIfPresent(sessionId, hermesProfile)
@@ -1486,22 +1462,6 @@ export async function batchRemove(ctx: any) {
   for (const target of targets) {
     const { id } = target
     const existing = localGetSession(id)
-    if (isPrivatePersonSession(id) && !ownsPersonSession(ctx.state?.user?.id, existing)) {
-      results.failed++
-      results.errors.push({ id, error: 'Session not found' })
-      continue
-    }
-    if (isPersonSession(id) && existing) {
-      try {
-        const { deletePersonConversation } = await import('../services/person/conversations')
-        await deletePersonConversation(ctx.state.user.id, id, existing.history_revision)
-        results.deleted++
-      } catch (error) {
-        results.failed++
-        results.errors.push({ id, error: error instanceof Error ? error.message : String(error) })
-      }
-      continue
-    }
     const targetProfile = target.profile || existing?.profile
     if (targetProfile && !canAccessProfile(ctx, targetProfile)) {
       results.failed++
@@ -1515,7 +1475,6 @@ export async function batchRemove(ctx: any) {
     }
 
     const providerAgentSession = isProviderAgentSession(existing)
-    if (providerAgentSession) stopCodingAgentSessionRun(id, { reportClosed: false })
     const hermes = providerAgentSession
       ? { attempted: false, deleted: false, profile: targetProfile || 'default' }
       : await deleteHermesSessionIfPresent(id, targetProfile)
@@ -1824,18 +1783,13 @@ export async function setReasoningEffort(ctx: any) {
   }
 
   if (body.model !== undefined) {
-    if (typeof body.model !== 'string' || !body.model.trim() || existing.agent_mode !== 'global'
-      || !['cursor', 'antigravity'].includes(existing.agent)) {
-      ctx.status = 400
-      ctx.body = { error: 'Native reasoning variants require a global Cursor or Antigravity session' }
-      return
-    }
-    await validateCodingAgentModelEffort(existing.agent, existing.model, body.model.trim(), reasoningEffort)
+    // hermes-web v0.2: native coding-agent reasoning variants removed; model swaps rejected here.
+    ctx.status = 400
+    ctx.body = { error: 'Model changes are not supported for Hermes sessions' }
+    return
   }
-  const updates = { reasoning_effort: reasoningEffort,
-    ...(typeof body.model === 'string' ? { model: body.model.trim() } : {}) }
+  const updates = { reasoning_effort: reasoningEffort }
   localUpdateSession(id, updates)
-  if (existing.agent === 'grok') invalidateCodingAgentSessionRuntime(id)
   getChatRunServer()?.emitSessionSettingsUpdated(id, updates)
   ctx.body = { ok: true, ...updates }
 }
@@ -2216,7 +2170,7 @@ export async function exportSession(ctx: any) {
 
   if (mode === 'compressed') {
     const compressed = await compressSession(session)
-    const result = { ...compressed, messages: personDisplayMessages(session.id, compressed.messages) }
+    const result = compressed
     if (ext === 'json') {
       ctx.set('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`)
       ctx.set('Content-Type', 'application/json')
@@ -2230,11 +2184,11 @@ export async function exportSession(ctx: any) {
     if (ext === 'txt') {
       ctx.set('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`)
       ctx.set('Content-Type', 'text/plain; charset=utf-8')
-      ctx.body = serializeAsText(session.title, (personDisplaySession(session) as { messages?: any[] }).messages || [])
+      ctx.body = serializeAsText(session.title, (session as { messages?: any[] }).messages || [])
     } else {
       ctx.set('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`)
       ctx.set('Content-Type', 'application/json')
-      ctx.body = JSON.stringify(personDisplaySession(session), null, 2)
+      ctx.body = JSON.stringify(session, null, 2)
     }
   }
 }
@@ -2285,9 +2239,8 @@ export async function getConversationMessagesPaginated(ctx: any) {
   }
   const session = { ...result.session, profile: (result.session as any).profile || profile || 'default' }
   if (denySessionAccess(ctx, session)) return
-  const timeline = ctx.query.timeline === 'true' && isPersonSession(session.id)
-    ? personConversationTimeline(ctx.state.user.id,session.id,{ before:ctx.query.before,limit:ctx.query.limit }) : null
-  const pageMessages = timeline?.messages || result.messages
+  // hermes-web v0.2: person conversation timeline removed; plain message pages only.
+  const pageMessages = result.messages
   const assistantMessageIds = pageMessages
     .filter((message: any) => String(message.display_role || message.role || '') === 'assistant')
     .map((message: any) => message.id)
@@ -2300,14 +2253,13 @@ export async function getConversationMessagesPaginated(ctx: any) {
       model: session.model,
       agent: (session as any).agent,
       agent_mode: (session as any).agent_mode,
-      coding_agent_id: (session as any).coding_agent_id,
       bot_type: (session as any).bot_type,
       workspace: (session as any).workspace || null,
       title: session.title,
       parent_session_id: (session as any).parent_session_id,
       fork_point_message_id: (session as any).fork_point_message_id,
       parent_title: ctx.state?.sessionShare ? undefined : (session as any).parent_title,
-      parent_last_message: ctx.state?.sessionShare || isPersonSession(session.id) ? undefined : (session as any).parent_last_message,
+      parent_last_message: ctx.state?.sessionShare ? undefined : (session as any).parent_last_message,
       parent_last_message_role: ctx.state?.sessionShare ? undefined : (session as any).parent_last_message_role,
       started_at: session.started_at,
       ended_at: session.ended_at,
@@ -2317,14 +2269,12 @@ export async function getConversationMessagesPaginated(ctx: any) {
       input_tokens: session.input_tokens,
       output_tokens: session.output_tokens,
     },
-    messages: personDisplayMessages(session.id, withPersonTaskReturns(ctx.params.id, withRunUsage(ctx.params.id, pageMessages))),
-    ...(isPersonSession(session.id) ? { personFlows: timeline?.personFlows || personConversationFlows(ctx.state.user.id, session.id) } : {}),
-    ...(isPersonSession(session.id) ? { projection: PERSON_DISPLAY_PROJECTION, consumedCount: result.messages.length, nextOffset: result.offset + result.messages.length } : {}),
+    messages: withRunUsage(ctx.params.id, pageMessages),
     taskPlans: getSessionTaskPlans(ctx.params.id, pageMessages, offset === 0),
     workspaceRunChanges: listWorkspaceRunChangesForAssistantMessages(ctx.params.id, assistantMessageIds),
     total: result.total,
     offset: result.offset,
     limit: result.limit,
-    hasMore: timeline?.hasMoreBefore ?? result.hasMore,
+    hasMore: result.hasMore,
   }
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { AgentReasoning, ModelEvent, ModelResponse, ModelUsage } from '../../../../../../ekko-agent/src/model/types'
+// hermes-web v0.2: ekko-agent package removed; gateway types now live locally in ./agent-types
+import type { AgentReasoning, ModelEvent, ModelResponse, ModelUsage } from './agent-types'
 import type { ReasoningCodec } from './reasoning'
 
 export interface ResponsesEvent { type: string; [key: string]: any }

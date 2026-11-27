@@ -1,40 +1,12 @@
 import { bindProviderSocket } from '../public/provider-account'
 import { stripLegacyProviderCredential } from '../contracts/legacy-provider-credential'
-import { respondAgentInteraction } from '../services/agents/interactions'
-import { personDisplayPage, personDisplayEvents, personDisplayBackgroundTasks, personDisplayEvent } from '../services/chat-run/person-display'
-import { personSessionIds } from '../repositories/person-session-store'
-import type { PersonResultDelivery } from '../public/person-runtime'
-import { personResultPrompt } from '../services/person/result-prompt'
-import { personUser } from '../services/person/catalog'
-import { personConversationFlows, personConversationTimeline } from '../services/person/flow-conversation'
-import { personBackgroundPendingCount } from '../repositories/person-store'
-import { personDeliveryClaimIsCurrent, retryPersonDelivery, cancelPersonDelivery } from '../services/person/delivery'
-import { stageDeliveryContext, assertPersonStage } from '../repositories/person-stage-store'
-import { finishPersonStageDelivery } from '../services/person/stage-flows'
-import type { PersonRuntimePort } from '../public/person-runtime'
-import { onPersonUpdated, personUpdated } from '../repositories/person-updates'
-import { personChatInteraction, answerPersonChatInteraction } from '../services/person/chat-interactions'
-import { ownedPersonTaskSession } from '../services/person/task-chat'
-import { answerPersonTaskInteraction } from '../services/person/chat-interactions'
-import { isPersonSession, isPrivatePersonSession, ownsPersonSession, personNotificationRoom, personResultQueueId } from '../contracts/person-session'
-import { foregroundNotification, foregroundNotificationPreview } from '../services/chat-run/foreground-notification'
-import { chatCompletionText } from '../services/notifications/chat-completion-text'
-import { ensurePersonSession } from '../services/person/chat-agent'
-import { requirePersonAgents } from '../services/person/agents'
-import { isNativeCodingAgent } from '../contracts/agents/native-coding-agents'
+// hermes-web v0.2: person/pet/Ekko/coding-agent/plugin imports removed (Hermes-bridge-only chat).
 import { withRunUsage, onRunUsageUpdated } from '../repositories/run-usage-store'
-import { withPersonTaskReturns } from '../repositories/person-return-store'
-import { agentFamilyForRuntime, isAgentRuntime } from '../contracts/agents/runtime'
-import { isBuiltinEkkoAgent, normalizeEkkoRunData } from '../contracts/history-source'
 import { recordSessionUploadAttachments } from '../services/files/session-uploads'
 import { authenticateSessionShare, socketShareToken, assertShareProfile, sessionShareExecutionUser, refreshSessionShare, type SessionShareAccess } from '../services/session-shares/access'
 import { bindSessionShareSocket } from '../services/session-shares/socket-access'
-import { codingAgentId } from '../services/chat-run/types'
-import { studioMcpCapabilities } from '../public/runs/mcp-capabilities'
 import { hermesStudioMcpCapabilities } from '../services/chat-run/studio-mcp'
 import { publishAppState, stateEvent, planStateEvent } from '../services/webhooks/app-event-state'
-import { pendingChatEkkoInteractions } from '../public/chat-agent-runtime'
-import { personNotificationSnapshot } from '../services/notifications/person-notification-state'
 import type { BusinessEvent } from '../services/webhooks/business-events'
 import { authenticatedPushActor, prepareRunPushSnapshot } from '../services/notifications/push-registration'
 import { bindRunPushTarget, type PushRunRef, getRunPushTarget } from '../repositories/run-push-store'
@@ -66,27 +38,13 @@ import { listWorkspaceRunChangesForAssistantMessages } from '../repositories/wor
 import { getSessionCategory } from '../repositories/session-category-store'
 import { getActiveProfileName, getProfileDir, listProfileNamesFromDisk } from '../public/profile-config'
 import {
-  getChatCodingAgentMcpServers,
-  resolveChatEkkoMcpServers,
-  chatCodingAgentRunManager as codingAgentRunManager,
   createPrimaryAgentBridge,
-  getChatEkkoAgent as getGlobalEkkoAgent,
-  hasChatEkkoBackgroundTasks,
   getPrimaryAgentBridgeManager as getAgentBridgeManager,
-  handleChatCodingAgentSessionCommand as handleCodingAgentSessionCommand,
-  parseChatCodingAgentSessionCommand as parseCodingAgentSessionCommand,
   redactPrimaryAgentBridgeError as redactAgentBridgeError,
-  respondToChatEkkoClarification as respondToEkkoClarification,
-  respondToChatEkkoToolApproval as respondToEkkoToolApproval,
 } from '../public/chat-agent-runtime'
 import { handleBridgeRun, resumeBridgeRun } from '../services/chat-run/handle-bridge-run'
-import { handleCodingAgentRun } from '../services/chat-run/handle-coding-agent-run'
-import { handlePluginAgentRun } from '../services/chat-run/handle-plugin-agent-run'
 import { AccountPendingInbox, isAccountPendingInbox } from './account-pending-inbox'
 import { PendingChatInteractions } from '../services/chat-run/pending-interactions'
-import { isPluginAgentId, closePluginAgentSession } from '../services/agents/registry'
-import { handleEkkoAgentRun, type EkkoAgentRunSocketData } from '../services/chat-run/handle-ekko-agent-run'
-import { handleEkkoSessionCommand, parseEkkoRunCommand } from '../services/chat-run/ekko-session-command'
 import { handleAbort } from '../services/chat-run/abort'
 import { getOrCreateSession } from '../services/chat-run/compression'
 import { loadSessionStateFromDb, resolveRunSource } from '../services/chat-run/load-state'
@@ -101,7 +59,6 @@ import {
 } from '../services/chat-run/resume-payload'
 import type {
   BackgroundContinuationContext,
-  ChatCodingAgentId,
   ContentBlock,
   QueueInsertionControl,
   QueueInsertionPhase,
@@ -112,11 +69,7 @@ import type {
 import { authenticateUserToken, inspectAppUserToken, isAuthEnabled, type AuthenticatedUser } from '../public/auth'
 import { findUserById, userCanAccessProfile } from '../repositories/users-store'
 import { onUserAccessChanged } from '../repositories/user-access-updates'
-import { observeRunChatPetEvent } from '../public/pet-events'
-import { observePersonPresenceEvent } from '../services/person/presence'
 import { SessionStateSync } from '../services/session-state'
-import { personBackgroundTaskCount } from '../repositories/person-presence-store'
-import { personCollaborationPendingCount } from '../repositories/person-stage-store'
 import { observeChatRunWebhookEvent, type ChatRunWebhookAgent } from '../services/webhooks'
 import { getAgentStatusSnapshot } from '../public/agent-status-registry'
 import {
@@ -158,8 +111,8 @@ function persistHermesBackgroundResult(
   const eventResults = Array.isArray(event.results)
     ? event.results.filter(result => result && typeof result === 'object') as Array<Record<string, unknown>>
     : [event]
+  // hermes-web v0.2: Ekko background tasks removed; all state tasks are Hermes.
   const stateTasks = Object.values(state.backgroundTasks || {})
-    .filter(task => task.runtime !== 'ekko')
   const dispatchGoals = Array.isArray(dispatch.goals)
     ? dispatch.goals.map(value => String(value || '').trim())
     : []
@@ -223,18 +176,12 @@ function isBridgeStatusLookupTimeout(error: unknown): boolean {
 }
 
 function isHermesWorkerBackedSession(session?: { source?: string | null; agent?: string | null; agent_session_id?: string | null }): boolean {
-  if (isPluginAgentId(session?.agent)) return false
   const source = session?.source || undefined
   // "api_server" is a legacy/default source value; Hermes sessions still use worker-backed runtime.
-  // coding_agent runs have a separate lifecycle.
   if (!source || source === 'cli' || source === 'api_server') return true
-  if (source === 'workflow' || source === 'group_chat') {
-    const agent = String(session?.agent || '').trim()
-    return agent !== 'claude' && agent !== 'codex' && agent !== 'pi' && agent !== 'grok' && (agent !== 'cursor' && (agent !== 'antigravity' && !isNativeCodingAgent(agent))) && (agent !== 'opencode' && agent !== 'dsh') && agent !== 'ekko-agent' && !session?.agent_session_id
-  }
-  if (source !== 'global_agent') return false
-  const agent = String(session?.agent || '').trim()
-  return agent !== 'claude' && agent !== 'codex' && agent !== 'pi' && agent !== 'grok' && (agent !== 'cursor' && (agent !== 'antigravity' && !isNativeCodingAgent(agent))) && (agent !== 'opencode' && agent !== 'dsh') && agent !== 'ekko-agent' && !session?.agent_session_id
+  // hermes-web v0.2: coding-agent agent-name exclusions dropped; only unclaimed agent rows qualify.
+  if (source === 'workflow' || source === 'group_chat' || source === 'global_agent') return !session?.agent_session_id
+  return false
 }
 
 function isBridgeRunSource(source?: string): boolean {
@@ -306,34 +253,13 @@ export async function ensureBridgeReadyForChatRun(): Promise<ChatRunBridgeReadin
   }
 }
 
-function isProviderAgentExecution(source: string | undefined, data?: { coding_agent_id?: string; agent_id?: string }): boolean {
-  return isEkkoAgentExecution(data) || source === 'builtin_agent' || source === 'coding_agent'
-    || ((source === 'workflow' || source === 'group_chat') && Boolean(data?.coding_agent_id || data?.agent_id))
-}
+// hermes-web v0.2: provider-agent/Ekko dispatch predicates and webhookAgentForRun removed;
+// every run is a Hermes bridge run now.
 
 function resolveSessionCategoryId(value: unknown): number | null {
   const categoryId = Number(value)
   if (!Number.isSafeInteger(categoryId) || categoryId <= 0) return null
   return getSessionCategory(categoryId) ? categoryId : null
-}
-
-function isEkkoAgentExecution(data?: { coding_agent_id?: string; agent_id?: string }): boolean {
-  return isBuiltinEkkoAgent(data?.coding_agent_id) || isBuiltinEkkoAgent(data?.agent_id)
-}
-
-function webhookAgentForRun(data?: { coding_agent_id?: string; agent_id?: string }): ChatRunWebhookAgent {
-  const agent = data?.coding_agent_id || data?.agent_id
-  if (isPluginAgentId(agent)) return agent
-  if (agent === 'ekko-agent') return 'ekko'
-  if (agent === 'codex') return 'codex'
-  if (agent === 'pi') return 'pi'
-  if (agent === 'grok') return 'grok'
-  if ((agent === 'antigravity' || isNativeCodingAgent(agent))) return 'antigravity'
-  if (agent === 'cursor') return 'cursor'
-  if (agent === 'dsh') return 'dsh'
-  if (agent === 'opencode') return 'opencode'
-  if (agent === 'claude-code') return 'claude-code'
-  return 'bridge'
 }
 
 export interface ChatRunAndWaitResult {
@@ -468,7 +394,6 @@ export class ChatRunSocket {
   private readonly runAdmissions = new Map<string, Promise<void>>()
   private readonly accountInbox = new AccountPendingInbox<Record<string, unknown>>()
   private readonly pendingChatInteractions = new PendingChatInteractions()
-  private readonly ekkoExecutions = new Map<string, symbol>()
   private hermesQueueInsertionOperations = new Map<string, Promise<void>>()
   private readonly taskPlanRuns = new TaskPlanRuns(saveTaskPlan, (sessionId, snapshot) => {
     this.emitExternalEvent(sessionId, 'plan.updated', { event: 'plan.updated', ...snapshot })
@@ -492,59 +417,23 @@ export class ChatRunSocket {
   private backgroundActivityGraceUntil = 0
   private closing = false
   private stopUsageUpdates: () => void
-  private stopPersonUpdates: () => void
-  private personQuestions = new Map<string, ReturnType<typeof personChatInteraction>>()
   private readonly sessionStateSync: SessionStateSync
 
   constructor(private readonly io: Server) {
     this.nsp = io.of('/chat-run')
+    // hermes-web v0.2: person collaboration/background counters removed.
     this.sessionStateSync = new SessionStateSync(sessionId => {
       const state = this.sessionMap.get(sessionId)
-      const backgroundPending = state ? this.backgroundPendingCount(state, sessionId) : personBackgroundPendingCount(sessionId)
-      const owner = sessionId.startsWith('person-main-') ? Number(getSession(sessionId)?.studio_user_id) : 0
-      return { working: !!state?.isWorking,
-        collaborationPending: owner ? personCollaborationPendingCount(owner, sessionId) : 0,
-        backgroundPending: owner ? Math.max(backgroundPending, personBackgroundTaskCount(owner, sessionId)) : backgroundPending }
+      return { working: !!state?.isWorking, collaborationPending: 0,
+        backgroundPending: state ? this.backgroundPendingCount(state, sessionId) : 0 }
     }, (user, profile) => this.canAccessProfile(user, profile))
-    this.stopPersonUpdates = onPersonUpdated(userId => this.syncPersonInteraction(userId))
     this.stopUsageUpdates = onRunUsageUpdated((sessionId, summary) => {
-      const session = getSession(sessionId)
-      const isCoding = session && session.agent !== 'ekko-agent' && (session.source === 'coding_agent'
-        || (isAgentRuntime(session.agent) && agentFamilyForRuntime(session.agent) === 'coding')
-        || session.agent === 'claude' || session.agent === 'claude_code')
-      const totals = isCoding ? {
-        inputTokens: session.input_tokens, outputTokens: session.output_tokens,
-        cacheReadTokens: session.cache_read_tokens, cacheWriteTokens: session.cache_write_tokens,
-      } : undefined
-      const state = this.sessionMap.get(sessionId)
-      if (state && totals) Object.assign(state, totals)
+      // hermes-web v0.2: coding-agent session totals override removed; bridge usage passes through.
       this.emitExternalEvent(sessionId, 'run.usage.updated', {
         event: 'run.usage.updated', session_id: sessionId, run_id: summary.runId,
-        message_id: summary.assistantMessageId, run_usage: summary, ...totals,
+        message_id: summary.assistantMessageId, run_usage: summary,
       })
     })
-  }
-
-  private syncPersonInteraction(userId: number) {
-    if (this.closing) return
-    this.sessionStateSync.refreshPerson(userId)
-    for (const sid of personSessionIds(userId)) {
-      this.nsp.to(`session:${sid}`).emit('person.updated', {
-        session_id: sid,
-        ...(this.nsp.adapter.rooms.get(`session:${sid}`)?.size ? { personFlows: personConversationFlows(userId, sid) } : {}),
-      })
-      if (this.isSessionRunning(sid)) continue
-      const before = this.personQuestions.get(sid)
-      const next = personChatInteraction(userId, sid)
-      if (JSON.stringify(before) === JSON.stringify(next)) continue
-      if (before) {
-        const event = before.event.replace('.requested', '.resolved')
-        this.emitExternalEvent(sid, event, { ...before.data, event, resolved: true, reason: 'response' })
-      }
-      this.personQuestions.set(sid, next)
-      if (next) this.emitExternalEvent(sid, next.event, next.data)
-    }
-    this.nsp.to(personNotificationRoom(userId)).emit('person.updated', { account_id: userId })
   }
 
   isSessionRunning(sessionId: string) { return !!this.sessionMap.get(sessionId)?.isWorking }
@@ -906,11 +795,11 @@ export class ChatRunSocket {
     })
     if (!shared) {
       bindAppEventSubscription(socket, (_user, profile) => {
-        const result: BusinessEvent[] = personNotificationSnapshot(_user.id, this.sessionMap)
+        // hermes-web v0.2: person notification snapshot removed.
+        const result: BusinessEvent[] = []
         for (const [sessionId, state] of this.sessionMap) {
-          if (isPrivatePersonSession(sessionId) || !state.isWorking || (state.profile || getSession(sessionId)?.profile || 'default') !== profile) continue
+          if (!state.isWorking || (state.profile || getSession(sessionId)?.profile || 'default') !== profile) continue
           const source = state.source || getSession(sessionId)?.source
-          if (source === 'group_chat') continue
           // Task cards belong to a turn; coding-agent runId can span many turns.
           const runId = state.activeRunMarker || state.responseRun?.runMarker || state.runId
           const subject = { session_id: sessionId, run_id: runId, workflow_id: state.webhookWorkflowId }
@@ -937,7 +826,6 @@ export class ChatRunSocket {
       })
     }
     const socketUser = socket.data.user as AuthenticatedUser | undefined
-    if (socketUser && !shared) socket.join(personNotificationRoom(socketUser.id))
     const socketProfile = (socket.handshake.query?.profile as string) || 'default'
     const currentProfile = () => socketProfile || getActiveProfileName() || 'default'
     const mobileTarget = socket.data.mobileDeviceTarget as MobileDeviceTarget | undefined
@@ -950,7 +838,7 @@ export class ChatRunSocket {
       event: 'session.activity.snapshot',
       profile: currentProfile(),
       sessions: Array.from(this.sessionMap.entries()).flatMap(([sessionId, state]) => {
-        if (isPrivatePersonSession(sessionId) || !state.isWorking || (shared && sessionId !== shared.share.session_id)) return []
+        if (!state.isWorking || (shared && sessionId !== shared.share.session_id)) return []
         const profile = state.profile || getSession(sessionId)?.profile || 'default'
         return profile === currentProfile() ? [{ session_id: sessionId, status: 'running' }] : []
       }),
@@ -961,12 +849,7 @@ export class ChatRunSocket {
       return listProfileNamesFromDisk().includes(profile)
     }
     const resolveRunProfile = (sessionId?: string, requested?: string) => {
-      if (isPersonSession(sessionId)) {
-        const session = getSession(sessionId!)
-        if (shared || !ownsPersonSession(socketUser?.id, session)) throw new Error('Session not found')
-        return session!.profile || 'default'
-      }
-      if (sessionId?.startsWith('person-task-')) throw new Error('Session not found')
+      // hermes-web v0.2: person session ownership branches removed.
       const requestedProfile = typeof requested === 'string' ? requested.trim() : ''
       if (requestedProfile) {
         if (!profileExists(requestedProfile)) throw new Error(`Profile "${requestedProfile}" does not exist`)
@@ -990,12 +873,7 @@ export class ChatRunSocket {
       return profile
     }
     const requireSocketSessionAccess = (sessionId: string, authorizedProfile = currentProfile()) => {
-      if (isPersonSession(sessionId)) {
-        const session = getSession(sessionId!)
-        if (shared || !ownsPersonSession(socketUser?.id, session)) throw new Error('Session not found')
-        return session!.profile || 'default'
-      }
-      if (sessionId.startsWith('person-task-')) throw new Error('Session not found')
+      // hermes-web v0.2: person session ownership branches removed.
       const session = getSession(sessionId)
       if (!session) throw new Error('Session not found')
       const sessionProfile = String(session.profile || 'default').trim() || 'default'
@@ -1016,15 +894,7 @@ export class ChatRunSocket {
     // the conversation permanently blank. Mutating operations keep the stricter
     // connection-scoped check above; attachment runs pass their separately authorized run profile.
     const requireSocketSessionReadAccess = (sessionId: string) => {
-      if (isPersonSession(sessionId)) {
-        const session = getSession(sessionId!)
-        if (shared || !ownsPersonSession(socketUser?.id, session)) throw new Error('Session not found')
-        return session!.profile || 'default'
-      }
-      if (sessionId.startsWith('person-task-')) {
-        if (shared) throw new Error('Session not found')
-        return ownedPersonTaskSession(socketUser?.id, sessionId).session.profile || 'default'
-      }
+      // hermes-web v0.2: person session ownership branches removed.
       const session = getSession(sessionId)
       if (!session) throw new Error('Session not found')
       const sessionProfile = String(session.profile || 'default').trim() || 'default'
@@ -1075,16 +945,7 @@ export class ChatRunSocket {
       category_id?: number | null
       source?: string
       session_source?: 'global_agent' | 'workflow' | 'group_chat'
-      memory_input?: string | ContentBlock[]
-      memory_messages?: EkkoAgentRunSocketData['memory_messages']
-      memory_write_policy?: 'automatic' | 'explicit-only'
-      memory_origin?: EkkoAgentRunSocketData['memory_origin']
-      memory_recall_scopes?: EkkoAgentRunSocketData['memory_recall_scopes']
-      memory_write_scopes?: EkkoAgentRunSocketData['memory_write_scopes']
-      memory_default_write_scope?: EkkoAgentRunSocketData['memory_default_write_scope']
-      coding_agent_id?: ChatCodingAgentId
-      agent_id?: ChatCodingAgentId
-      mode?: 'scoped' | 'global'
+      // hermes-web v0.2: Ekko memory-scope / coding-agent identity fields dropped from the run payload.
       baseUrl?: string
       base_url?: string
       apiKey?: string
@@ -1108,18 +969,7 @@ export class ChatRunSocket {
         let runProfile: string
         try {
           runProfile = resolveRunProfile(data.session_id, data.profile)
-          if (isPersonSession(data.session_id)) {
-            requirePersonAgents(socketUser!.id)
-            const { session, settings } = await ensurePersonSession(socketUser!.id, data.session_id!)
-            if (!settings.model) throw new Error('No available Person model')
-            // Only input/queue identity comes from the client. Agent policy and resources are server-owned.
-            data = { session_id: session.id, input: data.input, queue_id: data.queue_id,
-              profile: settings.model.profile, model: settings.model.model, provider: settings.model.provider,
-              apiMode: settings.model.apiMode, reasoning_effort: settings.reasoningEffort,
-              source: 'builtin_agent', coding_agent_id: 'ekko-agent', mode: 'scoped' }
-            runProfile = settings.model.profile
-          }
-          normalizeEkkoRunData(data, data.session_id ? getSession(data.session_id) : undefined)
+          // hermes-web v0.2: person-session setup (ensurePersonSession / normalizeEkkoRunData) removed.
           if (!shared && data.session_id && Array.isArray(data.input)) {
             // New chats carry a client-generated id; the runtime persists them on the first run.
             if (getSession(data.session_id)) requireSocketSessionAccess(data.session_id, runProfile)
@@ -1141,25 +991,9 @@ export class ChatRunSocket {
         if (data.session_id) {
           const state = getOrCreateSession(this.sessionMap, data.session_id)
           const source = resolveRunSource(data.source, data.session_id)
-          const storedSession = getSession(data.session_id)
-          if (!shared && socketUser && await handlePluginCommand(data.input, {
-            userId: socketUser.id, profile: runProfile, sessionId: data.session_id,
-            workspace: storedSession?.workspace || undefined, surface: 'chat',
-          }, state, payload => this.emitToSession(socket, data.session_id!, 'session.command', { ...payload, queue_id: data.queue_id }))) {
-            if (!state.isWorking) this.dequeueNextQueuedRun(socket, data.session_id, runProfile)
-            return
-          }
-          const ekkoExecution = isEkkoAgentExecution(data)
-          if (ekkoExecution) {
-            data.agent_id = 'ekko-agent'
-            const ekkoCommand = isPersonSession(data.session_id) ? null : parseEkkoRunCommand(data, storedSession?.source)
-            if (ekkoCommand) {
-              await handleEkkoSessionCommand(this.nsp, socket, data, ekkoCommand, runProfile, this.sessionMap, this.dequeueNextQueuedRun.bind(this))
-              return
-            }
-          }
+          // hermes-web v0.2: plugin slash-command interception and Ekko command dispatch removed.
           const command = parseSessionCommand(data.input)
-          if (command && ((!ekkoExecution && isBridgeRunSource(source)) || command.name === 'branch')) {
+          if (command && (isBridgeRunSource(source) || command.name === 'branch')) {
             try {
               const handled = await handleSessionCommand(data.session_id, command, {
                 nsp: this.nsp,
@@ -1187,15 +1021,7 @@ export class ChatRunSocket {
             }
             return
           }
-          if (!ekkoExecution && !isPluginAgentId(data.coding_agent_id || data.agent_id) && isProviderAgentExecution(source, data)) {
-            if (typeof data.input === 'string') {
-              const codingAgentCommand = parseCodingAgentSessionCommand(data.input)
-              if (codingAgentCommand) {
-                await handleCodingAgentSessionCommand(this.nsp, socket, data, codingAgentCommand, runProfile, this.sessionMap)
-                return
-              }
-            }
-          }
+          // hermes-web v0.2: coding-agent session-command interception removed.
           try {
             const actor = shared ? null : await authenticatedPushActor(socket.handshake.auth?.token)
             if (actor) {
@@ -1231,9 +1057,7 @@ export class ChatRunSocket {
               workspace: data.workspace,
               source,
               sessionSource: data.session_source,
-              codingAgentId: data.coding_agent_id,
-              agentId: data.agent_id,
-              mode: data.mode,
+              // hermes-web v0.2: codingAgentId/agentId/mode queue fields removed.
               baseUrl: data.baseUrl,
               base_url: data.base_url,
               apiKey: data.apiKey,
@@ -1260,7 +1084,7 @@ export class ChatRunSocket {
               sessionId: data.session_id,
               profile: runProfile,
               source,
-              agent: webhookAgentForRun(data),
+              agent: 'bridge',
               payload: queuedPayload,
               roomId: data.group_room_id,
               workflowId: data.workflow_id,
@@ -1271,9 +1095,8 @@ export class ChatRunSocket {
             return
           }
           state.events = []
-          // Person setup awaits again inside handleRun. Reserve its slot before
-          // that await so later inputs queue instead of starting parallel turns.
-          state.isWorking = ekkoExecution || !isProviderAgentExecution(source, data)
+          // hermes-web v0.2: every run is a bridge run; reserve the working slot immediately.
+          state.isWorking = true
           state.runStartedAt = Date.now()
           state.profile = runProfile
           state.source = source
@@ -1296,7 +1119,7 @@ export class ChatRunSocket {
               sessionId: data.session_id,
               profile: runProfile,
               source: resolveRunSource(data.source, data.session_id),
-              agent: webhookAgentForRun(data),
+              agent: 'bridge',
               payload,
               roomId: data.group_room_id,
               workflowId: data.workflow_id,
@@ -1418,32 +1241,11 @@ export class ChatRunSocket {
       }
     })
 
-    const authorizeAndAnswerPersonInteraction = async (sessionId: string, kind: 'approval' | 'clarify', id: string, value: string) => {
-      const approval = kind === 'approval'
-      if (sessionId.startsWith('person-task-')) {
-        requireSocketSessionReadAccess(sessionId)
-        await answerPersonTaskInteraction(socketUser!.id, sessionId, id, value, approval)
-      } else {
-        requireSocketSessionAccess(sessionId)
-        if (!isPersonSession(sessionId) || !id.startsWith('person-interaction:')) return false
-        if (!await answerPersonChatInteraction(socketUser!.id, id, value, approval, sessionId)) {
-          throw new Error('Question expired or changed')
-        }
-      }
-      // The Bot can defer its session-wide update while another turn is running.
-      const event = `${kind}.resolved`
-      socket.emit(event, {
-        event, session_id: sessionId, resolved: true,
-        ...(approval ? { approval_id: id, choice: value } : { clarify_id: id, reason: 'response' }),
-      })
-      this.syncPersonInteraction(socketUser!.id)
-      return true
-    }
+    // hermes-web v0.2: authorizeAndAnswerPersonInteraction removed; interactions are bridge-only.
 
     socket.on('approval.respond', async (data: { session_id?: string; approval_id?: string; choice?: string }) => {
       if (!data.session_id || !data.approval_id) return
       try {
-        if (await authorizeAndAnswerPersonInteraction(data.session_id, 'approval', data.approval_id, data.choice || '')) return
         if (this.answerPublishedInteraction(socket, data.session_id, 'approval', data.approval_id, data.choice || 'deny')) return
       } catch (err) {
         socket.emit('approval.resolved', {
@@ -1456,21 +1258,7 @@ export class ChatRunSocket {
         })
         return
       }
-      const codingAgentResult = codingAgentRunManager.resolveApproval(
-        data.session_id,
-        data.approval_id,
-        data.choice,
-      )
-      if (codingAgentResult.handled) {
-        this.emitToSession(socket, data.session_id, 'approval.resolved', {
-          event: 'approval.resolved',
-          approval_id: data.approval_id,
-          choice: data.choice || 'deny',
-          resolved: codingAgentResult.resolved,
-          ...(!codingAgentResult.resolved ? { error: 'Approval could not be applied.' } : {}),
-        })
-        return
-      }
+      // hermes-web v0.2: coding-agent approval resolution removed.
       try {
         if (shared && !buildResumeEvents(this.sessionMap.get(data.session_id)?.events || []).some(entry => entry.event === 'approval.requested' && entry.data?.approval_id === data.approval_id)) throw new Error('Approval does not belong to this session')
         const result = await this.bridge.approvalRespond(data.approval_id, data.choice || 'deny')
@@ -1499,7 +1287,6 @@ export class ChatRunSocket {
     socket.on('clarify.respond', async (data: { session_id?: string; clarify_id?: string; response?: string }) => {
       if (!data.session_id || !data.clarify_id) return
       try {
-        if (await authorizeAndAnswerPersonInteraction(data.session_id, 'clarify', data.clarify_id, data.response || '')) return
         if (this.answerPublishedInteraction(socket, data.session_id, 'clarify', data.clarify_id, data.response || '')) return
       } catch (err) {
         socket.emit('clarify.resolved', {
@@ -1511,23 +1298,7 @@ export class ChatRunSocket {
         })
         return
       }
-      const codingAgentResult = codingAgentRunManager.resolveClarification(
-        data.session_id,
-        data.clarify_id,
-        data.response,
-      )
-      if (codingAgentResult.handled) {
-        this.emitToSession(socket, data.session_id, 'clarify.resolved', {
-          event: 'clarify.resolved',
-          clarify_id: data.clarify_id,
-          resolved: codingAgentResult.resolved,
-          ...(!codingAgentResult.resolved ? { error: 'Clarification could not be applied.' } : {}),
-        })
-        if (codingAgentResult.resolved) {
-          this.clearClarifyEventState(data.session_id, data.clarify_id)
-        }
-        return
-      }
+      // hermes-web v0.2: coding-agent clarification resolution removed.
       try {
         if (shared && !buildResumeEvents(this.sessionMap.get(data.session_id)?.events || []).some(entry => entry.event === 'clarify.requested' && entry.data?.clarify_id === data.clarify_id)) throw new Error('Clarification does not belong to this session')
         const result = await this.bridge.clarifyRespond(data.clarify_id, data.response || '')
@@ -1687,99 +1458,14 @@ export class ChatRunSocket {
     })
   }
 
-  respondCodingAgentApproval(sessionId: string, approvalId: string, choice: string): boolean {
-    const plugin = respondAgentInteraction(sessionId, approvalId, 'approval', choice)
-    return plugin.handled ? plugin.resolved : codingAgentRunManager.resolveApproval(sessionId, approvalId, choice).resolved
-  }
-
-  respondCodingAgentClarification(sessionId: string, clarifyId: string, response: string): boolean {
-    const plugin = respondAgentInteraction(sessionId, clarifyId, 'clarify', response)
-    if (plugin.handled) return plugin.resolved
-    const result = this.clarificationRuns.respond(sessionId, clarifyId, response)
-    if (result.handled) return result.resolved
-    return codingAgentRunManager.resolveClarification(sessionId, clarifyId, response).resolved
-  }
-
-  /** Internal Person broker: callers authenticate the durable task/interaction before delivery. */
-  async respondPersonInteraction(sessionId: string, id: string, response: string, approval: boolean): Promise<boolean> {
-    const state = this.sessionMap.get(sessionId)
-    const eventName = approval ? 'approval.requested' : 'clarify.requested'
-    const pending = isPersonSession(sessionId) ? pendingChatEkkoInteractions(sessionId) : state?.events || []
-    if (!state || !pending.some(entry => entry.event === eventName && (entry.data?.approval_id === id || entry.data?.clarify_id === id))) return false
-    const plugin = respondAgentInteraction(sessionId, id, approval ? 'approval' : 'clarify', response)
-    if (plugin.handled) return plugin.resolved // The plugin broker emits its own resolution.
-    let resolved = false
-    if (approval) {
-      if (!['once', 'session', 'deny'].includes(response)) return false
-      const ekko = respondToEkkoToolApproval(sessionId, id, response)
-      const coding = ekko.handled ? ekko : codingAgentRunManager.resolveApproval(sessionId, id, response)
-      resolved = coding.handled ? coding.resolved : Boolean((await this.bridge.approvalRespond(id, response) as any)?.resolved)
-    } else {
-      const mcp = this.clarificationRuns.respond(sessionId, id, response)
-      if (mcp.handled) return mcp.resolved // Registry also removes its replay state.
-      const ekko = respondToEkkoClarification(sessionId, id, response)
-      const coding = ekko.handled ? ekko : codingAgentRunManager.resolveClarification(sessionId, id, response)
-      resolved = coding.handled ? coding.resolved : Boolean((await this.bridge.clarifyRespond(id, response) as any)?.resolved)
-    }
-    if (resolved) {
-      state.events = state.events.filter(entry => !(entry.event === eventName && (entry.data?.approval_id === id || entry.data?.clarify_id === id)))
-      this.emitExternalEvent(sessionId, approval ? 'approval.resolved' : 'clarify.resolved', {
-        ...(approval ? { approval_id: id, choice: response } : { clarify_id: id }), resolved: true,
-      })
-    }
-    return resolved
-  }
+  // hermes-web v0.2: respondCodingAgentApproval / respondCodingAgentClarification /
+  // respondPersonInteraction removed (bridge respond paths live in the socket handlers).
 
   // --- Run dispatcher ---
 
   private async executeRun(...args: Parameters<ChatRunSocket['handleRun']>): Promise<void> {
-    const [socket, data, profile, , , pushTargetId] = args
-    const sessionId = data.session_id
-    if (!sessionId) return this.handleRun(...args)
-    if (!isPersonSession(sessionId) && !isEkkoAgentExecution(data)) {
-      this.ekkoExecutions.delete(sessionId)
-      return this.handleRun(...args)
-    }
-    const state = getOrCreateSession(this.sessionMap, sessionId)
-    const execution = Symbol()
-    this.ekkoExecutions.set(sessionId, execution)
-    try {
-      await this.handleRun(...args)
-    } catch (err) {
-      // Setup can fail before the runtime's own try/finally, even after it
-      // installs a controller. Never release a replacement turn's reservation.
-      if (this.ekkoExecutions.get(sessionId) !== execution || this.sessionMap.get(sessionId) !== state) return
-      state.abortController?.abort()
-      state.abortController = undefined
-      state.runId = undefined
-      state.activeRunMarker = undefined
-      state.responseRun = undefined
-      state.ekkoBoundaryInterrupt = undefined
-      state.isAborting = false
-      state.events = []
-      state.isWorking = state.queue.length > 0
-      if (!state.isWorking) state.profile = undefined
-      const payload = {
-        event: 'run.failed', session_id: sessionId, queue_id: data.queue_id,
-        error: err instanceof Error ? err.message : String(err), queue_remaining: state.queue.length,
-      }
-      observeChatRunWebhookEvent({
-        pushTargetId, event: 'run.failed', sessionId, profile,
-        source: resolveRunSource(data.source, sessionId), agent: 'ekko', payload,
-        roomId: data.group_room_id, workflowId: data.workflow_id, workflowNodeId: data.workflow_node_id,
-      })
-      data.onEvent?.('run.failed', payload)
-      this.emitPendingInteraction(profile, 'run.failed', payload)
-      if (isPersonSession(sessionId)) {
-        this.personQuestions.delete(sessionId)
-        personUpdated(Number(socket.data.user?.id))
-      }
-      this.nsp.to(`session:${sessionId}`).emit('run.failed', payload)
-      if (!this.nsp.adapter.rooms.get(`session:${sessionId}`)?.has(socket.id)) socket.emit('run.failed', payload)
-      this.dequeueNextQueuedRun(socket, sessionId, profile)
-    } finally {
-      if (this.ekkoExecutions.get(sessionId) === execution) this.ekkoExecutions.delete(sessionId)
-    }
+    // hermes-web v0.2: Ekko execution reservation removed; every run goes straight to handleRun.
+    await this.handleRun(...args)
   }
 
   private async handleRun(
@@ -1803,18 +1489,9 @@ export class ChatRunSocket {
       category_id?: number | null
       source?: string
       session_source?: 'global_agent' | 'workflow' | 'group_chat'
-      memory_input?: string | ContentBlock[]
-      memory_messages?: EkkoAgentRunSocketData['memory_messages']
-      memory_write_policy?: 'automatic' | 'explicit-only'
-      memory_origin?: EkkoAgentRunSocketData['memory_origin']
-      memory_recall_scopes?: EkkoAgentRunSocketData['memory_recall_scopes']
-      memory_write_scopes?: EkkoAgentRunSocketData['memory_write_scopes']
-      memory_default_write_scope?: EkkoAgentRunSocketData['memory_default_write_scope']
+      // hermes-web v0.2: Ekko memory-scope / coding-agent identity fields dropped.
       queue_id?: string
       peerExcludeSocketId?: string
-      coding_agent_id?: ChatCodingAgentId
-      agent_id?: ChatCodingAgentId
-      mode?: 'scoped' | 'global'
       baseUrl?: string
       base_url?: string
       apiKey?: string
@@ -1839,35 +1516,9 @@ export class ChatRunSocket {
     backgroundContinuationContext?: BackgroundContinuationContext,
     pushTargetId?: string,
   ) {
-    if (isPersonSession(data.session_id)) {
-      const userId = socket.data?.user?.id
-      if (!ownsPersonSession(userId, getSession(data.session_id!))) throw new Error('Session not found')
-      requirePersonAgents(userId)
-      const { settings } = await ensurePersonSession(userId, data.session_id!)
-      if (!settings.model) throw new Error('No available Person model')
-      data = { session_id: data.session_id, input: data.input, queue_id: data.queue_id, onEvent: data.onEvent,
-        ...(backgroundContinuationContext ? { background_delegation_id: data.background_delegation_id, autonomous: true,
-          display_input: null, storage_message: data.storage_message } : {}),
-        model: settings.model.model, provider: settings.model.provider, apiMode: settings.model.apiMode,
-        reasoning_effort: settings.reasoningEffort, source: 'builtin_agent', coding_agent_id: 'ekko-agent', mode: 'scoped' }
-      profile = settings.model.profile
-    }
-    normalizeEkkoRunData(data, data.session_id ? getSession(data.session_id) : undefined)
+    // hermes-web v0.2: person-session setup and normalizeEkkoRunData removed.
     const source = resolveRunSource(data.source, data.session_id)
-    const pluginRuntime = data.coding_agent_id || data.agent_id || (data.session_id ? getSession(data.session_id)?.agent : '')
-    if (isPluginAgentId(pluginRuntime)) {
-      const planContext = this.beginTaskPlanRun(data.session_id, profile)
-      if (planContext && data.session_id) this.clarificationRuns.begin(planContext, data.session_id, profile, () => this.sessionMap.get(data.session_id!))
-      const onEvent = (event: string, payload: any) => {
-        if (data.session_id) this.finishTaskPlanRun(data.session_id, event, payload, planContext)
-        observeChatRunWebhookEvent({ pushTargetId, event, sessionId: String(data.session_id || ''), profile, source,
-          agent: pluginRuntime, payload, roomId: data.group_room_id, workflowId: data.workflow_id, workflowNodeId: data.workflow_node_id })
-        data.onEvent?.(event, payload)
-        this.emitPendingInteraction(profile, event, payload)
-      }
-      try { return await handlePluginAgentRun(this.nsp, socket, { ...data, onEvent, task_plan_context_id: planContext, agent_id: pluginRuntime }, profile, this.sessionMap, this.dequeueNextQueuedRun.bind(this)) }
-      finally { if (data.session_id) this.finishTaskPlanRun(data.session_id, 'run.completed', undefined, planContext) }
-    }
+    // hermes-web v0.2: studio-plugin-agent run branch removed.
     const surface = data.session_source || source
     if (data.session_id) getOrCreateSession(this.sessionMap, data.session_id).pushTargetId = pushTargetId
     if (data.session_id) {
@@ -1876,14 +1527,8 @@ export class ChatRunSocket {
         this.mobileRunTargets.set(data.session_id, { ...target })
       } else this.mobileRunTargets.delete(data.session_id)
     }
-    const ekkoMcpServers = isPersonSession(data.session_id) ? {} : isEkkoAgentExecution(data)
-      ? resolveChatEkkoMcpServers(profile, data.mcpServers || data.mcp_servers) || {}
-      : undefined
-    const mcpCapabilities = ekkoMcpServers
-      ? studioMcpCapabilities(ekkoMcpServers)
-      : isProviderAgentExecution(source, data)
-        ? studioMcpCapabilities(getChatCodingAgentMcpServers(codingAgentId(data), profile))
-        : await hermesStudioMcpCapabilities(profile)
+    // hermes-web v0.2: Ekko/coding-agent MCP capability resolution removed; Hermes studio MCP only.
+    const mcpCapabilities = await hermesStudioMcpCapabilities(profile)
     const mobileTarget = data.session_id ? this.mobileRunTargets.get(data.session_id) : undefined
     const mobileSessionId = mcpCapabilities.use && mobileTarget ? data.session_id : undefined
     const locationInstruction = mobileLocationRunInstruction(mobileSessionId, surface)
@@ -1905,14 +1550,16 @@ export class ChatRunSocket {
     if (data.session_id) {
       const state = getOrCreateSession(this.sessionMap, data.session_id)
       if (!data.autonomous && !data.background_delegation_id) state.backgroundWakeStopped = false
-      state.webhookAgent = webhookAgentForRun(data)
+      state.webhookAgent = 'bridge'
       state.webhookRoomId = data.group_room_id
       state.webhookWorkflowId = data.workflow_id
       state.webhookWorkflowNodeId = data.workflow_node_id
     }
-    if (data.session_id && !isEkkoAgentExecution(data) && isBridgeRunSource(source) && isSessionCommand(data.input) && data.allow_command_passthrough !== true) return
+    // hermes-web v0.2: every run is a bridge run; command passthrough guard applies unconditionally.
+    if (data.session_id && isBridgeRunSource(source) && isSessionCommand(data.input) && data.allow_command_passthrough !== true) return
 
-    if (!isProviderAgentExecution(source, data)) {
+    // hermes-web v0.2: provider-agent bypass removed; the bridge readiness gate always applies.
+    {
       const bridgeReady = await ensureBridgeReadyForChatRun()
       if (!bridgeReady.ok) {
         let shouldDequeueNext = false
@@ -1955,7 +1602,7 @@ export class ChatRunSocket {
             sessionId: data.session_id,
             profile,
             source,
-            agent: webhookAgentForRun(data),
+            agent: 'bridge',
             payload,
             roomId: data.group_room_id,
             workflowId: data.workflow_id,
@@ -2020,141 +1667,18 @@ export class ChatRunSocket {
       return
     }
 
-    if (isEkkoAgentExecution(data)) {
-      const onEvent = (event: string, payload: any) => {
-        if (data.session_id) this.observeQueueInsertionRunEvent(data.session_id, event, payload)
-        observeChatRunWebhookEvent({
-          pushTargetId,
-          event,
-          sessionId: String(data.session_id || payload?.session_id || ''),
-          profile,
-          source,
-          agent: 'ekko',
-          payload,
-          roomId: data.group_room_id,
-          workflowId: data.workflow_id,
-          workflowNodeId: data.workflow_node_id,
-        })
-        data.onEvent?.(event, payload)
-        this.emitPendingInteraction(profile, event, payload)
-        if (isPersonSession(data.session_id) && ['run.completed','run.failed','abort.completed'].includes(event)) {
-          this.personQuestions.delete(data.session_id!)
-          personUpdated(Number(socket.data.user?.id))
-        }
-      }
-      await handleEkkoAgentRun(
-        this.nsp,
-        socket,
-        { ...data, onEvent, resolved_mcp_servers: ekkoMcpServers },
-        profile,
-        this.sessionMap,
-        this.dequeueNextQueuedRun.bind(this),
-        skipUserMessage,
-        backgroundContinuationContext,
-      )
-      return
-    }
-
-    const isCommand = typeof data.input === 'string' && parseCodingAgentSessionCommand(data.input)
-    const groupRun = source === 'group_chat' || data.session_source === 'group_chat'
-    const planContext = isCommand || !mcpCapabilities.interaction ? undefined : this.beginTaskPlanRun(data.session_id, profile)
-    const credentialContext = planContext || (groupRun && !isCommand ? this.beginTaskPlanRun(data.session_id, profile) : undefined)
-    const interactionContext = planContext && source !== 'workflow' && data.session_source !== 'workflow'
-      && source !== 'global_agent' && data.session_source !== 'global_agent' ? planContext : undefined
-    if (interactionContext && data.session_id) {
-      this.clarificationRuns.begin(interactionContext, data.session_id, profile, () => this.sessionMap.get(data.session_id!))
-    }
-    const instructions = planContext
-      ? [data.instructions, taskPlanRunInstruction()].filter(Boolean).join('\n\n')
-      : data.instructions
-    let started: Awaited<ReturnType<typeof handleCodingAgentRun>>
-    try {
-      const studioMcpTokenFile = groupRun && credentialContext && data.session_id
-        ? await runMcpCredentials.issue({
-          sessionId: data.session_id, contextId: credentialContext, profile,
-          roomId: String(data.group_room_id || ''), agentId: String(data.group_agent_id || ''),
-          // Only the internal group coordinator resolves a local requester.
-          // Client-supplied group metadata must not delegate a shared session's execution owner.
-          userId: typeof socket.data?.groupRunIsCurrent === 'function' ? socket.data?.user?.id : undefined,
-          isActive: () => this.taskPlanRuns.isActive(credentialContext, profile)
-            && (socket.data?.groupRunIsCurrent?.() ?? true),
-        })
-        : undefined
-      started = await handleCodingAgentRun(this.nsp, socket, { ...data, studio_mcp_token_file: studioMcpTokenFile, task_plan_context_id: planContext, interaction_context_id: interactionContext, instructions, studio_mcp_capabilities: mcpCapabilities }, profile, this.sessionMap)
-      if (!started && credentialContext && data.session_id) this.finishTaskPlanRun(data.session_id, 'run.completed', undefined, credentialContext)
-    } catch (err) {
-      if (credentialContext && data.session_id) this.finishTaskPlanRun(data.session_id, 'run.failed', undefined, credentialContext)
-      throw err
-    }
-    if (!started) return
-    if (data.session_id) {
-      const timestamp = Math.floor(Date.now() / 1000)
-      const role = data.display_role === 'command' ? 'command' : 'user'
-      const content = data.display_input === null
-        ? data.storage_message || contentBlocksToString(data.input)
-        : contentBlocksToString(data.display_input ?? data.input)
-      const messageId = data.queue_id || started.messageId
-      observeChatRunWebhookEvent({
-        pushTargetId,
-        event: 'message.created',
-        sessionId: data.session_id,
-        profile,
-        source,
-        agent: webhookAgentForRun(data),
-        payload: {
-          event: 'message.created',
-          queue_id: data.queue_id,
-          message_id: started.messageId,
-          role,
-          content,
-          timestamp,
-        },
-        roomId: data.group_room_id,
-        workflowId: data.workflow_id,
-        workflowNodeId: data.workflow_node_id,
-      })
-      const peerTarget = data.peerExcludeSocketId
-        ? this.nsp.to(`session:${data.session_id}`).except(data.peerExcludeSocketId)
-        : socket.to(`session:${data.session_id}`)
-      peerTarget.emit('run.peer_user_message', {
-        event: 'run.peer_user_message',
-        session_id: data.session_id,
-        message: {
-          id: messageId,
-          role,
-          content,
-          timestamp,
-          queued: false,
-        },
-      })
-      observeChatRunWebhookEvent({
-        pushTargetId,
-        event: 'run.started',
-        sessionId: data.session_id,
-        profile,
-        source,
-        agent: webhookAgentForRun(data),
-        payload: {
-          event: 'run.started',
-          run_id: started.runId,
-          queue_id: data.queue_id,
-        },
-        roomId: data.group_room_id,
-        workflowId: data.workflow_id,
-        workflowNodeId: data.workflow_node_id,
-      })
-    }
+    // hermes-web v0.2: Ekko-agent and coding-agent run dispatch removed; the bridge block above is the only runtime.
   }
 
   private backgroundPendingCount(state: SessionState, sessionId: string): number {
-    const personPending = personBackgroundPendingCount(sessionId)
+    // hermes-web v0.2: person background count removed.
     const delegations = Object.values(state.backgroundDelegations || {})
       .filter(item => item.status === 'running' || item.status === 'delivering')
       .length
-    if (delegations > 0) return delegations + personPending
+    if (delegations > 0) return delegations
     return Object.values(state.backgroundTasks || {})
       .filter(task => task.status === 'running')
-      .length + personPending
+      .length
   }
 
   private async sessionStateForBackground(sessionId: string): Promise<SessionState | null> {
@@ -2313,7 +1837,7 @@ export class ChatRunSocket {
       if (Object.values(state.backgroundDelegations || {})
         .some(item => item.status === 'running' || item.status === 'delivering')) return true
       if (Object.values(state.backgroundTasks || {})
-        .some(task => task.status === 'running' && task.runtime !== 'ekko')) return true
+        .some(task => task.status === 'running')) return true
     }
     return false
   }
@@ -2391,18 +1915,12 @@ export class ChatRunSocket {
       state = this.sessionMap.get(sid) || await loadSessionStateFromDb(sid, this.sessionMap)
       this.sessionMap.set(sid, state)
     }
+    // hermes-web v0.2: person interaction replay removed; bridge events pass through.
     const resumeEvents = state.isWorking
-      ? isPersonSession(sid)
-        ? [...state.events.filter(entry => !['approval.requested', 'approval.resolved', 'clarify.requested', 'clarify.resolved'].includes(entry.event)), ...pendingChatEkkoInteractions(sid)]
-        : state.events
+      ? state.events
       : (state.events || []).filter(evt => evt?.event === 'run.reattach_failed')
-    if (isPersonSession(sid) && !state.isWorking) {
-      const question = personChatInteraction(Number(socket.data.user.id), sid)
-      this.personQuestions.set(sid, question)
-      if (question && !resumeEvents.some(entry => entry.data?.approval_id === question.data.approval_id && entry.data?.clarify_id === question.data.clarify_id)) resumeEvents.push(question)
-    }
     const sessionDetail = getSessionMetadata(sid)
-    const messagePage = (!options || options.timeline) && isPersonSession(sid) ? personConversationTimeline(Number(socket.data.user.id),sid) : buildResumeMessagePage(state.messages, {
+    const messagePage = buildResumeMessagePage(state.messages, {
       limit: state.messagePageLimit,
       messageTotal: state.messageTotal,
       messageStateBaselineCount: state.messageStateBaselineCount,
@@ -2414,7 +1932,8 @@ export class ChatRunSocket {
         .map(message => message.id),
     )
     const taskPlans = getSessionTaskPlans(sid, messagePage.messages, true, state.runId)
-    const resumePage = personDisplayPage(sid, { ...messagePage, messages: withPersonTaskReturns(sid, withRunUsage(sid, messagePage.messages)), workspaceRunChanges, taskPlans })
+    // hermes-web v0.2: person display page / person task returns removed.
+    const resumePage = { ...messagePage, messages: withRunUsage(sid, messagePage.messages), workspaceRunChanges, taskPlans }
     const appMessagePage = options
       ? buildAppResumeMessagePage(resumePage, options.cachedId)
       : null
@@ -2426,7 +1945,7 @@ export class ChatRunSocket {
       parentSessionId: sessionDetail?.parent_session_id || null,
       forkPointMessageId: sessionDetail?.fork_point_message_id || null,
       parentTitle: socket.data?.sessionShare ? null : sessionDetail?.parent_title || null,
-      parentLastMessage: socket.data?.sessionShare || isPersonSession(sid) ? null : sessionDetail?.parent_last_message || null,
+      parentLastMessage: socket.data?.sessionShare ? null : sessionDetail?.parent_last_message || null,
       parentLastMessageRole: socket.data?.sessionShare ? null : sessionDetail?.parent_last_message_role || null,
       workspace: sessionDetail?.workspace || null,
       model: sessionDetail?.model || '',
@@ -2437,9 +1956,10 @@ export class ChatRunSocket {
       isWorking: state.isWorking,
       runStartedAt: state.runStartedAt,
       isAborting: state.isAborting || false,
-      events: personDisplayEvents(sid, buildResumeEvents(resumeEvents.filter(entry =>
+      // hermes-web v0.2: person display event projection removed.
+      events: buildResumeEvents(resumeEvents.filter(entry =>
         !['calendar.requested', 'reminder.requested', 'calendar.resolved', 'reminder.resolved', 'health.requested', 'health.resolved'].includes(entry.event)
-        || mobileEventAllowed(entry.data, socket.data.mobileDeviceTarget)))),
+        || mobileEventAllowed(entry.data, socket.data.mobileDeviceTarget))),
       inputTokens: state.inputTokens,
       outputTokens: state.outputTokens,
       cacheReadTokens: state.cacheReadTokens,
@@ -2456,7 +1976,7 @@ export class ChatRunSocket {
         guarantee: state.queueInsertion.guarantee,
         requested_at: state.queueInsertion.requestedAt,
       } : null,
-      backgroundTasks: personDisplayBackgroundTasks(sid, Object.values(state.backgroundTasks || {})),
+      backgroundTasks: Object.values(state.backgroundTasks || {}),
       backgroundPending: this.backgroundPendingCount(state, sid),
     })
 
@@ -2468,7 +1988,7 @@ export class ChatRunSocket {
   private async reattachBridgeRun(socket: Socket, sid: string, state: SessionState) {
     const session = getSession(sid)
     const source = state.source || session?.source
-    if (!isHermesWorkerBackedSession({ source, agent: state.pluginAgent?.id || session?.agent, agent_session_id: session?.agent_session_id })) return
+    if (!isHermesWorkerBackedSession({ source, agent: session?.agent, agent_session_id: session?.agent_session_id })) return
     const profile = session?.profile || currentProfileFromSocket(socket)
     const previousRunId = state.runId
     const previousRunMarker = state.activeRunMarker
@@ -2582,40 +2102,17 @@ export class ChatRunSocket {
   }
 
   private queueInsertionRuntime(sessionId: string, state: SessionState, taskRun = false): QueueInsertionRuntime | null {
-    const storedAgent = String(getSession(sessionId)?.agent || '').trim()
-    const activeAgent = state.webhookAgent
-      || (storedAgent === 'ekko-agent' ? 'ekko' : storedAgent === 'claude' ? 'claude-code' : storedAgent === 'codex' ? 'codex' : storedAgent === 'pi' ? 'pi' : storedAgent === 'grok' ? 'grok' : (storedAgent === 'cursor' || (storedAgent === 'antigravity' || isNativeCodingAgent(storedAgent))) ? storedAgent : storedAgent === 'dsh' ? 'dsh' : storedAgent === 'opencode' ? 'opencode' : 'bridge')
-    if (activeAgent === 'ekko') return 'ekko'
-    if (activeAgent === 'claude-code' || activeAgent === 'codex' || activeAgent === 'pi' || activeAgent === 'grok' || (activeAgent === 'cursor' || (activeAgent === 'antigravity' || isNativeCodingAgent(activeAgent))) || (activeAgent === 'opencode' || activeAgent === 'dsh')) return activeAgent
-    if (activeAgent !== 'bridge') return null
+    // hermes-web v0.2: Hermes is the only queue-insertion runtime; agent sniffing removed.
+    void sessionId
     if (state.source === 'coding_agent' || state.source === 'builtin_agent') return null
     return state.source === 'cli' || state.source === 'global_agent' || (taskRun && state.source === 'api_server') ? 'hermes' : null
   }
 
-  /** Person owns the durable queue; this internal port only interrupts the fenced native turn. */
-  async interruptTaskRun(sessionId: string, expectedRunId: string, expectedRunMarker?: string): Promise<{ status: string; phase?: string }> {
-    const state = this.sessionMap.get(sessionId)
-    if (!sessionId.startsWith('person-task-') || !state?.isWorking || state.isAborting) return { status: 'not_running' }
-    const runtime = this.queueInsertionRuntime(sessionId, state, true)
-    if (!runtime) return { status: 'unsupported' }
-    if (runtime !== 'hermes' && runtime !== 'ekko') {
-      // Coding Agent run.started identifies a response/turn, whereas state.runId
-      // identifies a manager that can survive several turns in this session.
-      const turn = state.responseRun
-      if (!state.runId || !expectedRunId || turn?.responseId !== expectedRunId
-        || (expectedRunMarker && turn.runMarker !== expectedRunMarker)) return { status: 'run_mismatch' }
-      return codingAgentRunManager.interruptForQueueInsertion(sessionId, state.runId, {
-        responseId: expectedRunId, runMarker: expectedRunMarker || turn.runMarker,
-      })
-    }
-    if (state.runId !== expectedRunId) return { status: 'run_mismatch' }
-    if (runtime === 'hermes') return this.bridge.requestBoundaryInterrupt(sessionId, expectedRunId, state.profile)
-    return state.ekkoBoundaryInterrupt?.(expectedRunId)
-      ?? getGlobalEkkoAgent(state.profile || 'default').requestBoundaryInterrupt({ sessionId, expectedRunId })
-  }
+  // hermes-web v0.2: interruptTaskRun (Person task port) removed.
 
   async waitForRunTermination(sessionId: string): Promise<void> {
-    await Promise.all([codingAgentRunManager.waitForSessionExit(sessionId), ...(this.runHandlers.get(sessionId) || [])])
+    // hermes-web v0.2: coding-agent manager exit wait removed.
+    await Promise.all([...(this.runHandlers.get(sessionId) || [])])
   }
 
   private emitQueueInsertionUpdate(
@@ -2687,7 +2184,7 @@ export class ChatRunSocket {
       runId: state.runId,
       runtime,
       phase: 'requesting',
-      guarantee: runtime === 'hermes' || runtime === 'ekko' ? 'strict' : 'immediate',
+      guarantee: 'strict', // hermes-web v0.2: Hermes queue insertion is always strict.
       requestedAt: Date.now(),
     }
     state.queueInsertion = control
@@ -2727,25 +2224,8 @@ export class ChatRunSocket {
     if (!state || !control || control.generation !== generation || control.phase !== 'requesting' || !control.runId) return
 
     try {
-      if (control.runtime === 'claude-code' || control.runtime === 'codex' || control.runtime === 'pi' || control.runtime === 'grok' || (control.runtime === 'cursor' || (control.runtime === 'antigravity' || isNativeCodingAgent(control.runtime))) || (control.runtime === 'opencode' || control.runtime === 'dsh')) {
-        control.phase = 'stopping_current_turn'
-        this.emitQueueInsertionUpdate(sessionId, control)
-        const result = await codingAgentRunManager.interruptForQueueInsertion(sessionId, control.runId)
-        if (result.status !== 'interrupted') {
-          const currentState = this.sessionMap.get(sessionId)
-          if (currentState?.queueInsertion?.generation === generation) {
-            this.clearQueueInsertion(sessionId, currentState, result.status)
-          }
-        }
-        return
-      }
-
-      const result = control.runtime === 'ekko'
-        ? state.ekkoBoundaryInterrupt?.(control.runId) ?? getGlobalEkkoAgent(state.profile || 'default').requestBoundaryInterrupt({
-            sessionId,
-            expectedRunId: control.runId,
-          })
-        : await this.bridge.requestBoundaryInterrupt(sessionId, control.runId, state.profile)
+      // hermes-web v0.2: coding-agent and Ekko interrupt branches removed; bridge only.
+      const result = await this.bridge.requestBoundaryInterrupt(sessionId, control.runId, state.profile)
 
       const current = this.sessionMap.get(sessionId)?.queueInsertion
       if (!current || current.generation !== generation) {
@@ -2810,46 +2290,7 @@ export class ChatRunSocket {
     if (state.queue.length === 0) this.clearQueueInsertion(sessionId, state, 'queue_empty')
   }
 
-  /** Reuse Ekko's queue and origin-context callback path for every Person worker. */
-  async deliverPersonResult(result: PersonResultDelivery & { claimId: string }) {
-    const { origin, user, executionId, claimId } = result
-    if (!ownsPersonSession(user.id, getSession(origin.sessionId))) throw new Error('Session not found')
-    const state = await this.sessionStateForBackground(origin.sessionId)
-    if (!state || !ownsPersonSession(user.id, getSession(origin.sessionId))) throw new Error('Session not found')
-    if (state.backgroundWakeStopped) throw new Error('Background reporting is paused until the next user message')
-    const personDelivery = {userId:user.id,executionId,claimId,acceptanceReturnId:origin.acceptanceReturnId}
-    if (!personDeliveryClaimIsCurrent(personDelivery) || state.activePersonDeliveryClaimId === claimId) return
-    const queueId = personResultQueueId(executionId, origin.acceptanceReturnId)
-    if (state.queue.some(item => item.personDelivery?.claimId === claimId)) return
-    const session = getSession(origin.sessionId)!
-    const { receipt, processing, input, messages } = personResultPrompt(result)
-    state.queue.push({ queue_id: queueId, profile: session.profile || 'default', source: 'builtin_agent', codingAgentId: 'ekko-agent',
-      displayInput: null, storageMessage: `Person background task result:\n${receipt}${processing ? `\nSaved return instructions:\n${processing}` : ''}`,
-      input,
-      backgroundDelegationId: queueId, autonomous: true,
-      backgroundContinuationContext: { runtime: 'ekko', version: 1, subagentId: queueId, originRunId: origin.runId,
-        originStep: 0, messages, memoryPolicy: 'disabled', personDelivery },
-      personDelivery,
-    })
-    if (!state.isWorking) this.dequeueNextQueuedRun(this.socketForBackgroundRun(origin.sessionId), origin.sessionId)
-  }
-
-  async deliverPersonStage(input: Parameters<NonNullable<PersonRuntimePort['deliverStage']>>[0]) {
-    const { user,context,sessionId } = input
-    assertPersonStage(user.id,context,sessionId)
-    const state = await this.sessionStateForBackground(sessionId)
-    assertPersonStage(user.id,context,sessionId)
-    if (!state || state.backgroundWakeStopped) throw new Error('Background reporting is paused until the next user message')
-    const id = context.deliveryId!
-    const queueId = `person-stage:${id}`
-    if (state.queue.some(item=>item.queue_id === queueId)) return
-    state.queue.push({ queue_id:queueId,profile:getSession(sessionId)!.profile || 'default',source:'builtin_agent',codingAgentId:'ekko-agent',
-      displayInput:null,input:input.input,backgroundDelegationId:queueId,autonomous:true,
-      backgroundContinuationContext:{ runtime:'ekko',version:1,subagentId:queueId,originRunId:'',originStep:0,messages:[],memoryPolicy:'disabled' },
-      personStageDelivery:{ userId:user.id,deliveryId:id },
-    })
-    if (!state.isWorking) this.dequeueNextQueuedRun(this.socketForBackgroundRun(sessionId),sessionId)
-  }
+  // hermes-web v0.2: deliverPersonResult / deliverPersonStage removed (Person runtime gone).
 
   // --- Queue ---
 
@@ -2880,43 +2321,7 @@ export class ChatRunSocket {
   }
 
   private runQueuedItem(socket: Socket, sessionId: string, next: QueuedRun, fallbackProfile = 'default') {
-    if (next.personStageDelivery) {
-      const { userId,deliveryId } = next.personStageDelivery
-      try {
-        assertPersonStage(userId,stageDeliveryContext(userId,deliveryId),sessionId)
-        const user = personUser(userId)
-        socket = { id:`person-stage-${deliveryId}`,connected:false,data:{ user },join:()=>{},
-          emit:(event:string,payload:any)=>this.nsp.to(`session:${sessionId}`).emit(event,payload),
-          to:(room:string)=>({ emit:(event:string,payload:any)=>this.nsp.to(room).emit(event,payload) }),
-        } as unknown as Socket
-      } catch (error) {
-        finishPersonStageDelivery(userId,deliveryId,false,String(error))
-        const state = this.sessionMap.get(sessionId)
-        if (state) state.isWorking = false
-        this.dequeueNextQueuedRun(socket,sessionId,fallbackProfile)
-        return
-      }
-    }
-    if (next.personDelivery) {
-      const { userId, executionId, claimId } = next.personDelivery
-      try {
-        const user = personUser(userId)
-        if (!ownsPersonSession(userId, getSession(sessionId)) || !personDeliveryClaimIsCurrent(next.personDelivery)) throw new Error('Background result is no longer current')
-        const state = this.sessionMap.get(sessionId)
-        if (state) state.activePersonDeliveryClaimId = claimId
-        // Never inherit the identity of a disconnected or unrelated draining socket.
-        socket = { id: `person-result-${executionId}`, connected: false, data: { user }, join: () => {},
-          emit: (event: string, payload: any) => this.nsp.to(`session:${sessionId}`).emit(event, payload),
-          to: (room: string) => ({ emit: (event: string, payload: any) => this.nsp.to(room).emit(event, payload) }),
-        } as unknown as Socket
-      } catch (error) {
-        retryPersonDelivery(next.personDelivery,String(error))
-        const state = this.sessionMap.get(sessionId)
-        if (state) state.isWorking = false
-        this.dequeueNextQueuedRun(socket, sessionId, fallbackProfile)
-        return
-      }
-    }
+    // hermes-web v0.2: person stage/delivery socket re-binding removed.
     if (next.authorize) {
       const authorize = next.authorize
       void authorize().then(() => this.runQueuedItem(socket, sessionId, { ...next, authorize: undefined }, fallbackProfile)).catch(() => {
@@ -2937,18 +2342,9 @@ export class ChatRunSocket {
     const runProfile = backgroundContinuationContext?.runtime === 'hermes'
       ? backgroundContinuationContext.profile
       : next.profile || fallbackProfile
-    let deliverySettled = false
-    let deliveryError = 'Result reporting interrupted'
     const execution = this.executeRun(socket, {
-      onEvent: next.personStageDelivery ? (event:string,payload:any) => {
-        if (event !== 'run.completed' && event !== 'run.failed') return
-        deliverySettled = true
-        finishPersonStageDelivery(next.personStageDelivery!.userId,next.personStageDelivery!.deliveryId,event === 'run.completed',String(payload?.error || ''))
-      } : next.personDelivery ? (event: string, payload: any) => {
-        if (event !== 'run.completed' && event !== 'run.failed') return
-        if (event === 'run.failed') retryPersonDelivery(next.personDelivery!,String(payload?.error || 'Result reporting failed'))
-        deliverySettled = true
-      } : undefined,
+      // hermes-web v0.2: person delivery onEvent hooks removed.
+      onEvent: undefined,
       input: next.input,
       display_input: next.displayInput,
       display_role: next.displayRole,
@@ -2968,9 +2364,7 @@ export class ChatRunSocket {
       session_source: next.sessionSource,
       queue_id: next.queue_id,
       peerExcludeSocketId: next.originSocketId,
-      coding_agent_id: next.codingAgentId,
-      agent_id: next.agentId,
-      mode: next.mode,
+      // hermes-web v0.2: coding_agent_id/agent_id/mode dropped from the dequeued payload.
       baseUrl: next.baseUrl,
       base_url: next.base_url,
       apiKey: next.apiKey,
@@ -2986,23 +2380,8 @@ export class ChatRunSocket {
       background_claim_id: next.backgroundClaimId,
       autonomous: next.autonomous,
     }, runProfile, skipUserMessage, backgroundContinuationContext, next.pushTargetId)
-    void execution.catch(error => {
-      if (!next.personDelivery && !next.personStageDelivery) { logger.warn(error, 'Queued run failed'); return }
-      deliveryError = String(error)
-      const state = this.sessionMap.get(sessionId)
-      if (state) state.isWorking = false
-      this.dequeueNextQueuedRun(socket, sessionId, fallbackProfile)
-    }).finally(() => {
-      if (next.personStageDelivery && !deliverySettled) finishPersonStageDelivery(next.personStageDelivery.userId,next.personStageDelivery.deliveryId,false,'Stage reporting interrupted')
-      if (next.personDelivery) {
-        const state = this.sessionMap.get(sessionId)
-        if (state?.activePersonDeliveryClaimId === next.personDelivery.claimId) state.activePersonDeliveryClaimId = undefined
-        if (!deliverySettled) {
-          if (state?.backgroundWakeStopped) cancelPersonDelivery(next.personDelivery)
-          else retryPersonDelivery(next.personDelivery,deliveryError)
-        }
-      }
-    })
+    // hermes-web v0.2: person delivery retry/cancel settlement removed.
+    void execution.catch(error => { logger.warn(error, 'Queued run failed') })
   }
 
   // --- Helpers ---
@@ -3026,17 +2405,8 @@ export class ChatRunSocket {
       workspace?: string | null
       source?: string
       session_source?: 'global_agent' | 'workflow' | 'group_chat'
-      memory_input?: string | ContentBlock[]
-      memory_messages?: EkkoAgentRunSocketData['memory_messages']
-      memory_write_policy?: 'automatic' | 'explicit-only'
-      memory_origin?: EkkoAgentRunSocketData['memory_origin']
-      memory_recall_scopes?: EkkoAgentRunSocketData['memory_recall_scopes']
-      memory_write_scopes?: EkkoAgentRunSocketData['memory_write_scopes']
-      memory_default_write_scope?: EkkoAgentRunSocketData['memory_default_write_scope']
+      // hermes-web v0.2: Ekko memory-scope / coding-agent identity fields dropped.
       queue_id?: string
-      coding_agent_id?: ChatCodingAgentId
-      agent_id?: ChatCodingAgentId
-      mode?: 'scoped' | 'global'
       baseUrl?: string
       base_url?: string
       apiKey?: string
@@ -3069,7 +2439,7 @@ export class ChatRunSocket {
     const pushTargetId = options.pushRoot ? getRunPushTarget(options.pushRoot)?.id : undefined
     const state = getOrCreateSession(this.sessionMap, sessionId)
     state.events = []
-    state.isWorking = !isProviderAgentExecution(source, data)
+    state.isWorking = true // hermes-web v0.2: bridge runs always reserve the working slot.
     state.runStartedAt = Date.now()
     state.profile = profile
     state.source = source
@@ -3107,16 +2477,8 @@ export class ChatRunSocket {
           if (automaticApprovals.has(approvalId)) return
           automaticApprovals.add(approvalId)
           if (!choices.includes(choice)) throw new Error(`approval choice "${choice}" is not available`)
-          const pluginResult = respondAgentInteraction(sessionId, approvalId, 'approval', choice)
-          if (pluginResult.handled) {
-            if (!pluginResult.resolved) throw new Error('Automatic tool approval could not be applied')
-            return // The plugin broker publishes its own resolved event.
-          }
-          const ekkoResult = respondToEkkoToolApproval(sessionId, approvalId, choice)
-          const codingAgentResult = ekkoResult.handled ? ekkoResult : codingAgentRunManager.resolveApproval(sessionId, approvalId, choice)
-          const result = codingAgentResult.handled
-            ? codingAgentResult
-            : await this.bridge.approvalRespond(approvalId, choice)
+          // hermes-web v0.2: plugin/Ekko/coding-agent approval brokers removed; bridge only.
+          const result = await this.bridge.approvalRespond(approvalId, choice)
           if (!(result as any)?.resolved) throw new Error('Automatic tool approval could not be applied')
           const resolvedPayload = {
             event: 'approval.resolved',
@@ -3131,7 +2493,7 @@ export class ChatRunSocket {
             sessionId,
             profile,
             source,
-            agent: webhookAgentForRun(data),
+            agent: 'bridge',
             payload: resolvedPayload,
             roomId: data.group_room_id,
             workflowId: data.workflow_id,
@@ -3156,11 +2518,7 @@ export class ChatRunSocket {
         }
       }
       const onEvent = (event: string, payload: any = {}) => {
-        // Tag task boundary stops before the shared emitters serialize the event for the drawer.
-        if (sessionId.startsWith('person-task-') && (payload.boundary_interrupt === true || payload.result?.boundary_interrupt === true)) {
-          payload.interrupted = true
-          payload.stop_reason = 'queue_insertion'
-        }
+        // hermes-web v0.2: person-task boundary tagging removed.
         if (typeof payload.run_id === 'string' && payload.run_id) runId = payload.run_id
         if (event === 'message.delta' && typeof payload.delta === 'string') output += payload.delta
         if ((event === 'reasoning.delta' || event === 'thinking.delta') && typeof payload.delta === 'string') reasoning += payload.delta
@@ -3234,7 +2592,7 @@ export class ChatRunSocket {
             sessionId,
             profile,
             source,
-            agent: webhookAgentForRun(data),
+            agent: 'bridge',
             payload,
             roomId: data.group_room_id,
             workflowId: data.workflow_id,
@@ -3253,10 +2611,11 @@ export class ChatRunSocket {
   async abortSession(sessionId: string, reason = 'Run canceled', options: { waitForTermination?: boolean } = {}): Promise<void> {
     const sid = String(sessionId || '').trim()
     if (!sid) return
-    // Capture native handles before handleAbort unregisters them and emits a
+    // Capture bridge handles before handleAbort unregisters them and emits a
     // terminal event. Those events release runAndWait before execution unwinds.
     const termination = options.waitForTermination
-      ? Promise.all([codingAgentRunManager.waitForSessionExit(sid), ...(this.runHandlers.get(sid) || [])])
+      // hermes-web v0.2: coding-agent exit wait removed.
+      ? Promise.all([...(this.runHandlers.get(sid) || [])])
       : undefined
     // Retain the rejection until it can be propagated after abort dispatch.
     void termination?.catch(() => {})
@@ -3288,7 +2647,7 @@ export class ChatRunSocket {
   async disposeSession(sessionId: string): Promise<void> {
     const sid = String(sessionId || '').trim()
     if (!sid) return
-    this.personQuestions.delete(sid)
+    // hermes-web v0.2: personQuestions entry removed with the Person runtime.
     for (const [requestId, pending] of this.pendingMobileLocations.entries()) {
       if (pending.sessionId !== sid) continue
       this.finishMobileLocationRequest(requestId, {
@@ -3307,11 +2666,10 @@ export class ChatRunSocket {
       if (pending.sessionId !== sid) continue
       this.finishMobileHealthRequest(requestId, { status: 'error', error: { code: 'health_failed' } })
     }
-    codingAgentRunManager.stop(sid, { reportClosed: false })
+    // hermes-web v0.2: codingAgentRunManager.stop and closePluginAgentSession removed.
     const state = this.sessionMap.get(sid)
     this.finishTaskPlanRun(sid, 'abort.completed')
     state?.abortController?.abort()
-    await closePluginAgentSession(sid)
     this.sessionMap.delete(sid)
     this.runWaiters.delete(sid)
     deleteSession(sid)
@@ -3323,28 +2681,27 @@ export class ChatRunSocket {
     const profile = this.resolvePetEventProfile(sessionId, tagged)
     const state = this.sessionMap.get(sessionId)
     const session = getSession(sessionId)
-    const storedAgent = String(session?.agent || '')
     observeChatRunWebhookEvent({
       pushTargetId: state?.isWorking ? state.pushTargetId : undefined,
       event,
       sessionId,
       profile,
       source: state?.source || session?.source || 'coding_agent',
-      agent: state?.webhookAgent || (storedAgent === 'codex' ? 'codex' : storedAgent === 'pi' ? 'pi' : storedAgent === 'grok' ? 'grok' : (storedAgent === 'cursor' || (storedAgent === 'antigravity' || isNativeCodingAgent(storedAgent))) ? storedAgent : storedAgent === 'dsh' ? 'dsh' : storedAgent === 'opencode' ? 'opencode' : storedAgent === 'ekko-agent' ? 'ekko' : 'claude-code'),
+      // hermes-web v0.2: stored coding-agent name sniffing removed; every session is bridge.
+      agent: state?.webhookAgent || 'bridge',
       payload: tagged,
       roomId: state?.webhookRoomId,
       workflowId: state?.webhookWorkflowId,
       workflowNodeId: state?.webhookWorkflowNodeId,
     })
-    if (!isPrivatePersonSession(sessionId)) this.observePetEvent(profile, event, tagged)
-    observePersonPresenceEvent(sessionId, event, tagged)
+    // hermes-web v0.2: pet-state and person-presence observers removed.
     this.emitPendingInteraction(profile, event, tagged)
     if (state?.isWorking) {
       state.events.push({ event, data: tagged })
       if (state.events.length > 200) state.events.splice(0, state.events.length - 200)
     }
-    const display = personDisplayEvent(sessionId, event, tagged)
-    if (display !== null) this.nsp.to(`session:${sessionId}`).emit(event, buildOutboundRunEvent(event, display))
+    // hermes-web v0.2: person display projection removed; emit the tagged event directly.
+    this.nsp.to(`session:${sessionId}`).emit(event, buildOutboundRunEvent(event, tagged))
     const waiters = this.runWaiters.get(sessionId)
     if (waiters) {
       for (const waiter of waiters) waiter(event, tagged)
@@ -3370,8 +2727,8 @@ export class ChatRunSocket {
 
   private assertSessionMessageEditIdle(sessionId: string) {
     const state = this.sessionMap.get(sessionId)
-    if (hasChatEkkoBackgroundTasks(sessionId)
-      || (state && (state.isWorking || state.isAborting || state.isCompressing || state.queue.length > 0 || this.backgroundPendingCount(state, sessionId) > 0))) {
+    // hermes-web v0.2: Ekko background-task check removed.
+    if (state && (state.isWorking || state.isAborting || state.isCompressing || state.queue.length > 0 || this.backgroundPendingCount(state, sessionId) > 0)) {
       throw Object.assign(new Error('Wait for the run and pending tasks to finish before selecting or deleting messages.'), { status: 409 })
     }
   }
@@ -3424,7 +2781,7 @@ export class ChatRunSocket {
       }
       state.messages = []
       state.finalizeRunUsage = undefined
-      state.nativeUsageSource = undefined
+      // hermes-web v0.2: nativeUsageSource field removed with the coding-agent runtime.
       state.messageTotal = 0
       state.messageLoadedCount = 0
       state.messageStateBaselineCount = 0
@@ -3452,7 +2809,8 @@ export class ChatRunSocket {
       state.profile = undefined
       this.sessionMap.delete(sessionId)
     }
-    this.nsp.to(isPrivatePersonSession(sessionId) ? `session:${sessionId}` : ['studio-account', `session:${sessionId}`]).emit('session.command', {
+    // hermes-web v0.2: person-private room scoping removed; all sessions broadcast to studio-account.
+    this.nsp.to(['studio-account', `session:${sessionId}`]).emit('session.command', {
       event: 'session.command',
       session_id: sessionId,
       command: 'clear',
@@ -3463,9 +2821,8 @@ export class ChatRunSocket {
       deleted,
       memory_cleared: hadMemoryState,
     })
-    this.nsp.to(isPrivatePersonSession(sessionId) ? `session:${sessionId}` : ['studio-account', `session:${sessionId}`]).emit('resumed', {
+    this.nsp.to(['studio-account', `session:${sessionId}`]).emit('resumed', {
       session_id: sessionId,
-      ...(isPersonSession(sessionId) ? { personFlows: personConversationTimeline(Number(getSessionMetadata(sessionId)?.studio_user_id), sessionId).personFlows } : {}),
       messages: [],
       messageTotal: 0,
       messageLoadedCount: 0,
@@ -3483,7 +2840,7 @@ export class ChatRunSocket {
       queueMessages: [],
       queueInsertion: null,
     })
-    this.nsp.to(isPrivatePersonSession(sessionId) ? `session:${sessionId}` : ['studio-account', `session:${sessionId}`]).emit('run.queued', {
+    this.nsp.to(['studio-account', `session:${sessionId}`]).emit('run.queued', {
       event: 'run.queued',
       session_id: sessionId,
       queue_length: 0,
@@ -3494,7 +2851,7 @@ export class ChatRunSocket {
   }
 
   private socketForQueuedRun(sessionId: string, next?: QueuedRun): Socket | null {
-    if (next?.personDelivery || next?.personStageDelivery) return this.socketForBackgroundRun(sessionId)
+    // hermes-web v0.2: person delivery background socket removed.
     if (next?.originSocketId) {
       const origin = this.nsp.sockets.get(next.originSocketId)
       if (origin) return origin
@@ -3648,45 +3005,38 @@ export class ChatRunSocket {
     const profile = this.resolvePetEventProfile(sessionId, tagged)
     const state = this.sessionMap.get(sessionId)
     const session = getSession(sessionId)
-    const storedAgent = String(session?.agent || '')
     observeChatRunWebhookEvent({
       pushTargetId: state?.isWorking ? state.pushTargetId : undefined,
       event,
       sessionId,
       profile,
       source: state?.source || session?.source || 'chat',
-      agent: state?.webhookAgent || (storedAgent === 'codex' ? 'codex' : storedAgent === 'pi' ? 'pi' : storedAgent === 'grok' ? 'grok' : (storedAgent === 'cursor' || (storedAgent === 'antigravity' || isNativeCodingAgent(storedAgent))) ? storedAgent : storedAgent === 'dsh' ? 'dsh' : storedAgent === 'opencode' ? 'opencode' : storedAgent === 'ekko-agent' ? 'ekko' : 'bridge'),
+      // hermes-web v0.2: stored coding-agent name sniffing removed; every session is bridge.
+      agent: state?.webhookAgent || 'bridge',
       payload: tagged,
       roomId: state?.webhookRoomId,
       workflowId: state?.webhookWorkflowId,
       workflowNodeId: state?.webhookWorkflowNodeId,
     })
-    if (!isPrivatePersonSession(sessionId)) this.observePetEvent(profile, event, tagged)
-    observePersonPresenceEvent(sessionId, event, tagged)
+    // hermes-web v0.2: pet-state / person-presence observers and person display projection removed.
     this.emitPendingInteraction(profile, event, tagged)
-    const display = personDisplayEvent(sessionId, event, tagged)
-    if (display === null) return
     const room = `session:${sessionId}`
-    this.nsp.to(room).emit(event, display)
+    this.nsp.to(room).emit(event, tagged)
     // A new connection can submit before it rejoins a room that still has viewers.
     if (socket.connected && !this.nsp.adapter.rooms.get(room)?.has(socket.id)) {
-      socket.emit(event, display)
+      socket.emit(event, tagged)
     }
   }
 
   private answerPublishedInteraction(socket: Socket, sessionId: string, kind: 'approval' | 'clarify', id: string, value: string): boolean {
     const approval = kind === 'approval'
     const label = approval ? 'Approval' : 'Clarification'
-    let result: { handled: boolean; resolved: boolean; stale?: boolean; choice?: string } =
-      respondAgentInteraction(sessionId, id, kind, value)
-    let error = result.stale ? `${label} is no longer pending.` : `${label} could not be applied.`
-    if (!result.handled && !approval) result = this.clarificationRuns.respond(sessionId, id, value)
-    if (!result.handled) {
-      result = approval ? respondToEkkoToolApproval(sessionId, id, value) : respondToEkkoClarification(sessionId, id, value)
-      if (!result.handled) return false
-      if (!approval && result.resolved) this.clearClarifyEventState(sessionId, id)
-      error = `${label} does not belong to this session.`
-    }
+    // hermes-web v0.2: plugin/Ekko brokers removed; only the MCP clarification registry answers here.
+    const result: { handled: boolean; resolved: boolean; stale?: boolean; choice?: string } =
+      approval ? { handled: false, resolved: false } : this.clarificationRuns.respond(sessionId, id, value)
+    if (!result.handled) return false
+    if (!approval && result.resolved) this.clearClarifyEventState(sessionId, id)
+    const error = result.stale ? `${label} is no longer pending.` : `${label} could not be applied.`
 
     // These brokers already publish successful resolutions to the session and its inbox.
     // A replacement connection can submit before it receives either broadcast.
@@ -3708,7 +3058,7 @@ export class ChatRunSocket {
   private pendingInboxEvents(user: AuthenticatedUser, profile?: string) {
     const events: Record<string, unknown>[] = []
     for (const [sid, state] of this.sessionMap) {
-      if (!state.isWorking || isPrivatePersonSession(sid)) continue
+      if (!state.isWorking) continue
       const session = getSession(sid)
       const runProfile = state.profile || session?.profile || 'default'
       const sessionProfile = session?.profile || runProfile
@@ -3718,53 +3068,18 @@ export class ChatRunSocket {
         events.push({ ...data, event, session_id: sid, profile: sessionProfile, session_source: session?.source })
       }
     }
-    // BOT requests follow the owner across profiles. Idle worker questions survive a host restart.
-    for (const sid of personSessionIds(user.id)) {
-      const session = getSession(sid)
-      if (!session || !ownsPersonSession(user.id, session) || session.is_archived) continue
-      if (!this.isSessionRunning(sid)) {
-        const durable = personChatInteraction(user.id, sid)
-        if (durable) events.push({ ...durable.data, profile: session.profile || 'default' })
-        continue
-      }
-      for (const { event, data } of personDisplayEvents(sid, buildResumeEvents(pendingChatEkkoInteractions(sid)))) {
-        if (data.remaining_timeout_ms === 0) continue
-        events.push({ ...data, event, session_id: sid, profile: session.profile || 'default' })
-      }
-    }
+    // hermes-web v0.2: Person BOT durable questions removed.
     return events
   }
 
   private pendingInteractionRoom(profile: string, sessionId: string): string | undefined {
-    if (isPrivatePersonSession(sessionId)) return undefined
+    // hermes-web v0.2: private-person room suppression removed.
     const source = sessionId ? this.sessionMap.get(sessionId)?.source || getSession(sessionId)?.source : undefined
     return source === 'group_chat' ? undefined : `pending-interactions:${profile}`
   }
 
   private emitPendingInteraction(profile: string, event: string, payload: any) {
-    if (isPrivatePersonSession(payload?.session_id)) {
-      const session = getSession(payload.session_id)
-      const userId = Number(session?.studio_user_id)
-      if (session?.id !== payload.session_id || !ownsPersonSession(userId, session) || payload.replayed || payload.restored || payload.background_snapshot) return
-      // Silent state must reach the App even when there is no visible notice.
-      this.emitSessionActivity(profile, event, payload)
-      const interaction = ['approval.requested', 'approval.resolved', 'clarify.requested', 'clarify.resolved'].includes(event)
-      const notice = foregroundNotification(event, payload)
-      if (!interaction && (!notice || ['cancelled', 'canceled'].includes(payload.stop_reason))) return
-      const name = `person.${event.replace('clarify.', 'clarification.')}`
-      const display = personDisplayEvent(payload.session_id, event, payload) || {}
-      const preview = event === 'run.completed' ? { ...display, output: chatCompletionText({ type: name,
-        subject: { session_id: session!.id, message_id: payload.message_id }, payload: display }) } : display
-      const data = interaction ? { ...display, event: name }
-        : { event: name, session_id: session!.id, run_id: payload.run_id, notification_id: notice!.id,
-          timestamp: Date.now(), output: foregroundNotificationPreview(notice!.kind, session, preview).content }
-      if (interaction) this.accountInbox.publish({ ...display, event, profile: session!.profile || profile }, user => user.id === userId)
-      // Reuse the authenticated chat transports and their existing notification handlers.
-      for (const namespace of ['/chat-run', '/global-agent']) {
-        this.io.of(namespace).to(personNotificationRoom(userId)).emit(name, data)
-      }
-      return
-    }
+    // hermes-web v0.2: private-person notification branch removed.
     const state = this.sessionMap.get(payload?.session_id)
     if (state) this.pendingChatInteractions.observe(state, event, payload)
     this.emitSessionActivity(profile, event, payload)
@@ -3817,16 +3132,13 @@ export class ChatRunSocket {
     const state = this.sessionMap.get(sessionId)
     const source = state?.source || getSession(sessionId)?.source
     const runId = state?.activeRunMarker || state?.responseRun?.runMarker || payload.run_marker || state?.runId || payload.run_id
-    if (isPersonSession(sessionId)) publishAppState({ ...stateEvent('person.run.updated', profile,
-      { session_id: sessionId, run_id: runId },
-      { state: { session_id: sessionId, status, timestamp: Date.now(), started_at: state?.runStartedAt,
-        reset_progress: event === 'run.started' } }), source: 'person' })
-    if (!isPrivatePersonSession(sessionId) && source !== 'group_chat' && source !== 'workflow') publishAppState(stateEvent('chat.run.updated', profile,
+    // hermes-web v0.2: person.run.updated app-state publish removed.
+    if (source !== 'group_chat' && source !== 'workflow') publishAppState(stateEvent('chat.run.updated', profile,
       { session_id: sessionId, run_id: runId },
       { state: { session_id: sessionId, status, timestamp: Date.now(), started_at: state?.runStartedAt,
         reset_progress: event === 'run.started' } }))
 
-    this.nsp.to(isPrivatePersonSession(sessionId) ? `session:${sessionId}` : [`pending-interactions:${profile}`, `session:${sessionId}`]).emit('session.activity', {
+    this.nsp.to([`pending-interactions:${profile}`, `session:${sessionId}`]).emit('session.activity', {
       event: 'session.activity',
       session_id: sessionId,
       status,
@@ -3853,7 +3165,7 @@ export class ChatRunSocket {
     if (this.closing) return
     this.closing = true
     this.stopUsageUpdates()
-    this.stopPersonUpdates()
+    // hermes-web v0.2: stopPersonUpdates removed with the Person runtime.
     this.sessionStateSync.close()
     for (const sessionId of this.sessionMap.keys()) this.finishTaskPlanRun(sessionId, 'abort.completed')
     if (this.backgroundPollTimer) {
@@ -3906,6 +3218,7 @@ export class ChatRunSocket {
   }
 
   private resolvePetEventProfile(sessionId: string, payload: Record<string, unknown>): string {
+    // Profile resolver kept as-is; the pet observer it fed was removed.
     const payloadProfile = typeof payload.profile === 'string' ? payload.profile.trim() : ''
     if (payloadProfile) return payloadProfile
     const stateProfile = this.sessionMap.get(sessionId)?.profile
@@ -3913,13 +3226,4 @@ export class ChatRunSocket {
     const storedProfile = getSession(sessionId)?.profile
     return storedProfile || 'default'
   }
-
-  private observePetEvent(profile: string, event: string, payload: Record<string, unknown>): void {
-    try {
-      observeRunChatPetEvent(profile, event, payload)
-    } catch (err) {
-      logger.debug(err, '[chat-run-socket] failed to update pet state')
-    }
-  }
 }
-import { handlePluginCommand } from '../services/plugins/command'

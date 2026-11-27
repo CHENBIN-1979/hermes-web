@@ -1,4 +1,5 @@
-import type { AgentMessage, AgentReasoning, ModelRequest } from '../../../../../../ekko-agent/src/model/types'
+// hermes-web v0.2: ekko-agent package removed; gateway types now live locally in ./agent-types
+import type { AgentMessage, AgentReasoning, ModelRequest } from './agent-types'
 import { ModelApiError } from './errors'
 import type { ReasoningCodec } from './reasoning'
 

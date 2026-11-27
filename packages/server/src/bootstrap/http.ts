@@ -1,10 +1,5 @@
-import { restoreStudioModelTarget } from '../modules/studio/public/model-target-store'
-import { gatewayToken } from '../modules/studio/public/model-gateway-adapters'
 import { registerDesktopBrowserRelay } from '../modules/studio/sockets/desktop-browser'
-import { registerPluginSessions } from '../modules/studio/sockets/plugin-sessions'
-import { getPluginManager, startPluginHost, stopPluginHost } from '../modules/studio/services/plugins/host'
-import { createPluginHttpMiddleware } from '../modules/studio/services/plugins/http'
-import { registerPluginMcpSync } from './plugin-mcp'
+import { Server as SocketIoServer } from 'socket.io'
 import { setupMobileTerminal } from '../modules/hermes/sockets/mobile-terminal'
 import { getSessionMetadata as getTerminalSessionMetadata } from '../modules/studio/public/sessions'
 import Koa from 'koa'
@@ -22,16 +17,8 @@ import { setupTerminalWebSocket } from '../modules/hermes/sockets/terminal'
 import { setupKanbanEventsWebSocket } from '../modules/hermes/sockets/kanban-events'
 import { startVersionCheck } from './health'
 import { registerRoutes } from './routes'
-import { dshPluginUi } from '../modules/coding-agents/services'
 import './chat-agent-runtime-adapter'
-import './skill-files-adapter'
-import { setGroupChatServer } from '../modules/studio/routes/group-chat'
 import { setChatRunServer } from '../modules/studio/public/chat-run'
-import { GroupChatServer } from '../modules/studio/public/group-chat'
-import {
-  getGroupAgentOutboundRelayManager,
-  GroupAgentRelayServer,
-} from '../modules/studio/services/group-chat/agent-relay'
 import { ChatRunSocket } from '../modules/studio/sockets/chat-run'
 import { startChatWebhookDispatcher } from '../modules/studio/services/webhooks'
 import { getAgentBridgeManager, startAgentBridgeManager } from '../modules/hermes/services/bridge'
@@ -53,27 +40,20 @@ import {
   listAppConnections,
 } from '../modules/studio/repositories/app-connections-store'
 import { ensureAppRelayHostClient } from '../modules/studio/services/app-relay/connection'
-import { setupGlobalEkkoAgent } from './ekko'
-import { injectManagedEkkoMcpServers } from '../modules/ekko/services/mcp'
-import { WorkflowSocketServer } from '../modules/studio/sockets/workflow'
-import { PetStateSocketServer } from '../modules/studio/sockets/pet-state'
-import { PersonPresenceSocketServer } from '../modules/studio/sockets/person-presence'
 import { logger } from '../modules/studio/public/logging'
 import { createStaticCompressionMiddleware } from '../modules/studio/middleware/static-compression'
 import { getStaticCacheControl, SPA_ENTRY_CACHE_CONTROL } from '../modules/studio/middleware/static-cache'
 import { requireUserJwt, resolveUserProfile } from '../modules/studio/middleware/auth'
 import {
   createCorsOriginResolver,
+  createSocketIoCorsOrigin,
   parseUpgradeRequestUrl,
   securityHeaders,
+  shouldRejectUpgradeOrigin,
   writeBadUpgradeRequest,
 } from '../modules/studio/middleware/security'
 import type { AdditionalShutdownStep, ShutdownHandler } from './lifecycle'
-import { createCodexProxyRequestBodyParser, createRequestBodyParser } from '../modules/studio/middleware/request-body-parser'
-import {
-  getCodingAgentsStatus,
-} from './coding-agents'
-import { isAuthorizedCodexProxyRequest } from '../modules/coding-agents/public/model-gateway'
+import { createRequestBodyParser } from '../modules/studio/middleware/request-body-parser'
 import {
   configurePreferredHermesRuntime,
   readLockedDesktopHermesSelection,
@@ -93,11 +73,8 @@ const APP_VERSION = typeof __APP_VERSION__ !== 'undefined'
 
 let server: any = null
 const servers: any[] = []
-let groupChatServer: GroupChatServer | null = null
+let socketIo: SocketIoServer | null = null
 let chatRunServer: any = null
-let workflowSocketServer: WorkflowSocketServer | null = null
-let petStateSocketServer: PetStateSocketServer | null = null
-let groupAgentRelayServer: GroupAgentRelayServer | null = null
 let agentBridgeManager: any = null
 let desktopShutdownHandler: ShutdownHandler | null = null
 let shutdownRequested = false
@@ -109,7 +86,7 @@ function getShutdownHandler(): ShutdownHandler {
   if (!desktopShutdownHandler) {
     desktopShutdownHandler = createShutdownHandler(
       servers,
-      groupChatServer,
+      socketIo,
       chatRunServer,
       agentBridgeManager,
       additionalShutdownSteps,
@@ -381,10 +358,9 @@ export async function bootstrap() {
   }
   console.log(`[bootstrap] Hermes source=${hermesSelection.source} version=${hermesSelection.version || '-'} path=${hermesSelection.path || '-'} python=${hermesSelection.pythonPath || '-'} root=${hermesSelection.agentRoot || '-'}`)
   if (lockedDesktopSelection) recordLockedHermesSelection(hermesSelection)
-  updateAgentStatus('ekko-agent', { version: APP_VERSION })
+  // hermes-web v0.2: Ekko/coding-agent inventory removed (Hermes-only fork).
   const inventoryResults = await Promise.allSettled([
     ...(!lockedDesktopSelection ? [getRuntimeVersionStatus({ includeRemote: false })] : []),
-    getCodingAgentsStatus(),
   ])
   for (const result of inventoryResults) {
     if (result.status === 'rejected') {
@@ -425,29 +401,8 @@ export async function bootstrap() {
     console.warn('[bootstrap] failed to inject bundled MCP server:', err instanceof Error ? err.message : err)
   }
 
-  try {
-    const ekkoSetup = setupGlobalEkkoAgent()
-    try {
-      const injection = injectManagedEkkoMcpServers(ekkoSetup)
-      const changed = injection.targets.filter(target => target.status === 'injected' || target.status === 'updated')
-      if (changed.length > 0) {
-        logger.info({
-          serverNames: injection.serverNames,
-          targets: changed,
-        }, '[bootstrap] Studio MCP servers injected into Ekko config')
-      }
-    } catch (err) {
-      logger.warn(err, '[bootstrap] failed to inject Studio MCP servers into Ekko config')
-      console.warn('[bootstrap] failed to inject Studio MCP servers into Ekko config:', err instanceof Error ? err.message : err)
-    }
-    console.log('[bootstrap] ekko-agent setup complete')
-  } catch (err) {
-    logger.error(err, '[bootstrap] ekko-agent setup failed; continuing with Ekko unavailable')
-    console.error('[bootstrap] ekko-agent setup failed; continuing without Ekko:', err instanceof Error ? err.message : err)
-  }
-
-  const releasePluginMcpSync = registerPluginMcpSync()
-  additionalShutdownSteps.push({ name: 'Plugin MCP synchronization', close: releasePluginMcpSync })
+  // hermes-web v0.2: Ekko agent runtime, managed Ekko MCP injection and the
+  // Studio plugin MCP synchronization were removed (Hermes-only fork).
 
   agentBridgeManager = getAgentBridgeManager()
   if (!isDesktopRuntime()) {
@@ -468,19 +423,11 @@ export async function bootstrap() {
 
   app.use(securityHeaders())
   app.use(cors({ origin: createCorsOriginResolver(config.corsOrigins) }))
-  // Codex can replay inline images from its native thread. Accept a bounded,
-  // authenticated request here so the proxy can remove historical image data
-  // before dispatching to any provider API mode.
-  app.use(createCodexProxyRequestBodyParser(async ctx => {
-    if (isAuthorizedCodexProxyRequest(ctx)) return true
-    await restoreStudioModelTarget(gatewayToken(ctx))
-    return isAuthorizedCodexProxyRequest(ctx)
-  }))
-  app.use(dshPluginUi.middleware)
+  // hermes-web v0.2: the Codex proxy body parser, DSH plugin UI transport and
+  // Studio plugin HTTP middleware were removed with their modules.
   // Raise body limits above the default 1mb: profile avatars and MiMo voice-clone
   // reference audio are posted as base64 data URLs before reaching handlers.
   app.use(createRequestBodyParser())
-  app.use(createPluginHttpMiddleware(getPluginManager))
   console.log('[bootstrap] cors + bodyParser registered')
 
   registerReadinessRoute(app)
@@ -524,8 +471,7 @@ export async function bootstrap() {
   bootstrapReady = true
   console.log('[bootstrap] web UI shell ready')
 
-  const closeDshPluginUi = dshPluginUi.attach(servers)
-  additionalShutdownSteps.push({ name: 'DSH plugin UI transport', close: closeDshPluginUi })
+  // hermes-web v0.2: DSH plugin UI transport removed with coding-agents.
   const terminalWebSocket = setupTerminalWebSocket(servers)
   if (terminalWebSocket) {
     additionalShutdownSteps.push({
@@ -544,31 +490,49 @@ export async function bootstrap() {
 
   const loopbackBaseUrl = getLoopbackBaseUrl(server)
 
-  // Group chat Socket.IO (must be after server is created)
-  const activeGroupChatServer = new GroupChatServer(servers)
-  groupChatServer = activeGroupChatServer
-  setGroupChatServer(activeGroupChatServer)
-  groupAgentRelayServer = new GroupAgentRelayServer(activeGroupChatServer.getIO(), activeGroupChatServer)
-  additionalShutdownSteps.push({
-    name: 'Group agent relay',
-    close: () => groupAgentRelayServer?.shutdown(),
+  // Socket.IO server (must be after servers are created). hermes-web v0.2:
+  // the group-chat host was removed; this fork creates the shared Server
+  // directly with the same options the group-chat host used, and the
+  // /chat-run namespace attaches to it.
+  const io = new SocketIoServer(servers[0], {
+    cors: { origin: createSocketIoCorsOrigin(config.corsOrigins) },
+    maxHttpBufferSize: 2_000_000,
+    allowRequest: (req: any, callback: (err: string | null, success: boolean) => void) => {
+      if (shouldRejectUpgradeOrigin(req, config.corsOrigins)) {
+        logger.warn({
+          origin: req.headers.origin || '',
+          host: req.headers.host || '',
+          url: req.url || '',
+        }, '[Socket.IO] rejected upgrade origin')
+        callback('origin not allowed', false)
+        return
+      }
+      callback(null, true)
+    },
+    pingInterval: 25_000,
+    pingTimeout: 90_000,
+    connectionStateRecovery: {
+      maxDisconnectionDuration: 2 * 60_000,
+      skipMiddlewares: true,
+    },
   })
+  servers.slice(1).forEach((httpServer: any) => io.attach(httpServer))
+  socketIo = io
 
-  // Chat run Socket.IO — shares the same Server instance, just adds /chat-run namespace
-  chatRunServer = new ChatRunSocket(activeGroupChatServer.getIO())
+  // Chat run Socket.IO — /chat-run namespace on the shared Server instance
+  chatRunServer = new ChatRunSocket(io)
   setChatRunServer(chatRunServer)
-  activeGroupChatServer.setChatRunService(chatRunServer)
   chatRunServer.init()
-  const mobileTerminal = setupMobileTerminal(activeGroupChatServer.getIO(), context => {
+  const mobileTerminal = setupMobileTerminal(io, context => {
     if (context.source === 'single') {
       const session = getTerminalSessionMetadata(context.sourceId)
       return session ? { profile: session.profile, workspace: session.workspace || '' } : null
     }
-    const room = activeGroupChatServer.getStorage().getRoom(context.sourceId)
-    return room ? { profile: context.profile, workspace: room.workspace || '' } : null
+    // hermes-web v0.2: group-chat sources removed; only single sessions route.
+    return null
   })
   additionalShutdownSteps.push({ name: 'Mobile terminal PTY sessions', close: () => mobileTerminal.close() })
-  startLocalAppRelayServer(activeGroupChatServer.getIO(), { localBaseUrl: loopbackBaseUrl })
+  startLocalAppRelayServer(io, { localBaseUrl: loopbackBaseUrl })
   console.log('[bootstrap] local App relay server ready')
   if (
     listAppConnections().some(connection => connection.connection_type === 'cloud')
@@ -576,53 +540,14 @@ export async function bootstrap() {
   ) {
     void ensureAppRelayHostClient().catch(err => logger.warn(err, '[app-relay] cloud host restore failed'))
   }
-  const groupAgentOutboundRelayManager = getGroupAgentOutboundRelayManager(
-    () => activeGroupChatServer.getChatRunService(),
-  )
-  additionalShutdownSteps.push({
-    name: 'Group agent outbound relay',
-    close: () => groupAgentOutboundRelayManager.shutdown(),
-  })
 
-  // A process restart loses in-memory scheduler, approval, and runner ownership.
-  // Persist a fail-closed terminal state before exposing workflow sockets, then abort
-  // any surviving session runners through the now-registered ChatRun service.
-  const { getWorkflowManager } = await import('../modules/studio/services/workflow/manager')
-  const recoveredWorkflows = await getWorkflowManager().recoverActiveRuns()
-  if (recoveredWorkflows.runs > 0) {
-    logger.warn('Recovered %d orphaned workflow runs and aborted %d sessions', recoveredWorkflows.runs, recoveredWorkflows.sessions)
-  }
-  const { getWorkflowScheduleService } = await import('../modules/studio/services/workflow/schedule')
-  // Restore plugin actions before schedulers or restored agents can invoke them.
-  await startPluginHost(loopbackBaseUrl)
-  additionalShutdownSteps.push({ name: 'Studio plugins', close: stopPluginHost })
-  void groupAgentOutboundRelayManager.restore()
-  const workflowScheduleService = getWorkflowScheduleService()
-  workflowScheduleService.start()
-  const { startPersonWork, stopPersonWork } = await import('../modules/studio/services/person/runner')
-  startPersonWork()
-  additionalShutdownSteps.push({ name: 'Person task runtime', close: stopPersonWork })
-  additionalShutdownSteps.push({
-    name: 'Workflow scheduler',
-    close: () => workflowScheduleService.stop(),
-  })
+  // hermes-web v0.2: group agent relay, workflow runtime/scheduler, Studio
+  // plugin host, person task runtime, workflow/pet-state/person-presence
+  // sockets and plugin sessions were removed (Hermes-only fork).
 
-  workflowSocketServer = new WorkflowSocketServer(activeGroupChatServer.getIO())
-  workflowSocketServer.init()
-  additionalShutdownSteps.push({
-    name: 'Workflow Socket.IO runtime',
-    close: () => workflowSocketServer?.close(),
-  })
+  registerDesktopBrowserRelay(io)
 
-  petStateSocketServer = new PetStateSocketServer(activeGroupChatServer.getIO())
-  petStateSocketServer.init()
-  const personPresenceServer = new PersonPresenceSocketServer(activeGroupChatServer.getIO())
-  personPresenceServer.init()
-  additionalShutdownSteps.push({ name: 'Person presence', close: () => personPresenceServer.close() })
-  registerDesktopBrowserRelay(activeGroupChatServer.getIO())
-  registerPluginSessions(activeGroupChatServer.getIO())
-
-  startGlobalAgentServer(activeGroupChatServer.getIO(), { localBaseUrl: loopbackBaseUrl })
+  startGlobalAgentServer(io, { localBaseUrl: loopbackBaseUrl })
   console.log('[bootstrap] global agent server ready')
 
   // Session deleter — periodically drain pending session deletes
@@ -644,7 +569,7 @@ export async function bootstrap() {
         writeBadUpgradeRequest(socket)
         return
       }
-      if (!dshPluginUi.handlesUpgrade(req) &&
+      if (
         url.pathname !== '/api/hermes/terminal' &&
         url.pathname !== '/api/hermes/kanban/events' &&
         !url.pathname.startsWith('/socket.io/')) {
@@ -671,8 +596,7 @@ export async function bootstrap() {
   }
   if (shutdownRequested) return
 
-  // Restore group chat agents after server is ready.
-  activeGroupChatServer.restoreWhenReady()
+  // hermes-web v0.2: group chat agent restore removed with the group-chat host.
 
   servers.forEach((httpServer) => {
     httpServer.on('error', (err: any) => {
@@ -683,7 +607,7 @@ export async function bootstrap() {
 
   desktopShutdownHandler = createShutdownHandler(
     servers,
-    activeGroupChatServer,
+    socketIo,
     chatRunServer,
     agentBridgeManager,
     additionalShutdownSteps,
