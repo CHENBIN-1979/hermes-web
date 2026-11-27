@@ -2,8 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { importLegacyProviderContexts } from '../modules/studio/public/provider-context'
-import { configureProviderProjection } from '../modules/studio/public/provider-projection'
-import { getAvailableModelGroupsForProfile } from '../modules/hermes/controllers/models'
+// hermes-web: provider projection removed — Hermes profiles own their config.
 import { configureProviderSources } from '../modules/studio/public/provider-account'
 import { getProfileDir, listProfileNamesFromDisk } from '../modules/hermes/services/profiles/profile'
 import { PROVIDER_ENV_MAP } from '../modules/hermes/services/profiles/config'
@@ -28,4 +27,4 @@ configureProviderSources({
   environmentKeys: Object.values(PROVIDER_ENV_MAP).flatMap(mapping => [mapping.api_key_env, mapping.base_url_env]).filter(Boolean),
 })
 
-configureProviderProjection(getAvailableModelGroupsForProfile)
+// hermes-web: configureProviderProjection call removed (v0.1) — nothing writes Hermes config from Studio.

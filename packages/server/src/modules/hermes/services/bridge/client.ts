@@ -1,5 +1,4 @@
 import { logicalHermesMetadata } from '../../../studio/public/model-routing'
-import { hermesGatewaySelection } from '../../../studio/public/provider-projection'
 import { studioModelReasoningEffort } from '../../../studio/public/model-reasoning-effort'
 import { setTimeout as delay } from 'timers/promises'
 import { createConnection, type Socket } from 'net'
@@ -455,10 +454,8 @@ export class AgentBridgeClient {
       const timeoutMs = options.timeoutMs || this.timeoutMs
       const startedAt = Date.now()
       const action = String(payload.action || '')
-      if (['chat', 'context_estimate', 'switch_session_model'].includes(action) && payload.model && payload.provider) {
-        const sessionId = typeof payload.session_id === 'string' ? payload.session_id.trim() : undefined
-        payload = { ...payload, ...await hermesGatewaySelection(String(payload.profile || 'default'), String(payload.provider), String(payload.model), sessionId) }
-      }
+      // hermes-web (v0.1): gateway selection injection removed. The worker resolves
+      // provider/model from the Hermes profile's own config — no Studio gateway.
       const shouldLogRequest = action !== 'get_output' && action !== 'background_poll'
       const runtimeContext = shouldLogRequest ? this.runtimeContext(payload) : undefined
       if (shouldLogRequest) {
