@@ -3,8 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NAlert, NButton, NInput, NModal, NSpin, useMessage } from 'naive-ui'
 import { VueDraggable } from 'vue-draggable-plus'
-import { isStoredSuperAdmin } from '@/api/client'
-import { usePluginCatalog } from '@/composables/usePluginCatalog'
 import { useNavigationStore } from '@/stores/navigation'
 import { useReducedMotion } from '@/composables/useReducedMotion'
 import { navigationCatalog, reorderNavigationEntries } from '@/utils/navigation-entries'
@@ -16,20 +14,17 @@ const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [show: boolean] }>()
 const { t } = useI18n(), message = useMessage()
 const navigation = useNavigationStore()
-const { snapshot, loading: catalogLoading, error: catalogError, refresh } = usePluginCatalog(computed(() => props.show))
 const search = ref(''), dragging = ref(false)
 const reducedMotion = useReducedMotion()
-const catalog = computed(() => navigationCatalog(snapshot.value.plugins, isStoredSuperAdmin()))
+const catalog = computed(() => navigationCatalog())
 const title = (entry: NavigationEntry) => entry.label ? t(entry.label) : entry.title || entry.id
 const selected = computed(() => navigation.items.flatMap(id => {
   const entry = catalog.value.find(entry => entry.id === id)
-  // Keep unavailable plugin selections removable without inventing new candidates.
-  return entry ? [{ ...entry, unavailable: false }] : id.startsWith('plugin:')
-    ? [{ id, title: id.slice(7), to: '/', unavailable: true } as NavigationEntry & { unavailable: boolean }] : []
+  return entry ? [{ ...entry, unavailable: false }] : []
 }))
 const available = computed(() => catalog.value.filter(entry => !navigation.items.includes(entry.id) &&
-  `${title(entry)} ${entry.plugin?.manifest.name || ''}`.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())))
-const disabled = computed(() => navigation.saving || navigation.loading || navigation.error || !navigation.loaded || catalogLoading.value || !!catalogError.value)
+  title(entry).toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())))
+const disabled = computed(() => navigation.saving || navigation.loading || navigation.error || !navigation.loaded )
 const editingDisabled = computed(() => disabled.value || dragging.value)
 const sortableEntries = computed({
   get: () => selected.value,
@@ -59,11 +54,11 @@ function move(id: string, targetId: string) {
     <div class="navigation-settings-layout">
       <div class="navigation-settings-body">
         <p class="navigation-settings-description">{{ t('navigation.description') }}</p>
-        <NAlert v-if="navigation.error || catalogError" type="error" class="navigation-settings-error">
+        <NAlert v-if="navigation.error" type="error" class="navigation-settings-error">
           {{ t('navigation.loadFailed') }}
-          <NButton size="small" :loading="navigation.loading || catalogLoading" @click="navigation.load(true); refresh(true)">{{ t('navigation.retry') }}</NButton>
+          <NButton size="small" :loading="navigation.loading" @click="navigation.load(true)">{{ t('navigation.retry') }}</NButton>
         </NAlert>
-        <NSpin :show="navigation.loading || catalogLoading">
+        <NSpin :show="navigation.loading">
           <div class="navigation-settings-editor">
             <section class="navigation-settings-lists">
               <div class="navigation-settings-heading"><h3>{{ t('navigation.selected') }}</h3><span>{{ selected.length }}</span><small>{{ t('navigation.reorder') }}</small></div>
@@ -76,7 +71,7 @@ function move(id: string, targetId: string) {
                 <li v-for="(entry, index) in sortableEntries" :key="entry.id" class="navigation-settings-row" :data-navigation-id="entry.id">
                   <button type="button" class="navigation-settings-grip" :disabled="disabled" :aria-label="t('navigation.reorder')">⠿</button>
                   <span class="navigation-settings-icon"><NavigationEntryIcon v-if="!entry.unavailable" :entry="entry" :size="19" /><span v-else>—</span></span>
-                  <div class="navigation-settings-entry-label"><span>{{ title(entry) }}</span><small v-if="entry.plugin">{{ entry.plugin.manifest.name }}</small><small v-else-if="entry.unavailable">{{ t('navigation.unavailable') }}</small></div>
+                  <div class="navigation-settings-entry-label"><span>{{ title(entry) }}</span><small v-if="entry.unavailable">{{ t('navigation.unavailable') }}</small></div>
                   <span class="navigation-settings-kind">{{ t(entry.id.startsWith('plugin:') ? 'navigation.plugin' : 'navigation.builtin') }}</span>
                   <div class="navigation-settings-row-actions">
                     <NButton quaternary size="tiny" :disabled="editingDisabled || index === 0" :aria-label="t('navigation.moveUp', { name: title(entry) })" @click="move(entry.id, selected[index - 1]!.id)">↑</NButton>
@@ -91,7 +86,7 @@ function move(id: string, targetId: string) {
               <ul class="navigation-settings-candidates" :aria-label="t('navigation.candidates')">
                 <li v-for="entry in available" :key="entry.id" class="navigation-settings-row" :data-navigation-id="entry.id">
                   <span class="navigation-settings-icon"><NavigationEntryIcon :entry="entry" :size="19" /></span>
-                  <div class="navigation-settings-entry-label"><span>{{ title(entry) }}</span><small>{{ entry.plugin?.manifest.name || t('navigation.builtin') }}</small></div>
+                  <div class="navigation-settings-entry-label"><span>{{ title(entry) }}</span><small>{{ t('navigation.builtin') }}</small></div>
                   <NButton size="small" :disabled="editingDisabled" :aria-label="t('navigation.add', { name: title(entry) })" @click="save([...navigation.items, entry.id])">+ {{ t('navigation.addButton') }}</NButton>
                 </li>
                 <li v-if="!available.length" class="navigation-settings-empty">{{ t('navigation.emptyCandidates') }}</li>

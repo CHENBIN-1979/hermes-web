@@ -43,7 +43,6 @@ const openapi = {
 
 // Tag mappings based on route directories
 const tagMappings = {
-  'modules/studio/routes/person.ts': { name: 'Person', description: 'Account-owned assistant, independent memory, task execution, decisions and durable schedules' },
   'modules/studio/routes/desktop-browser.ts': { name: 'Desktop Browser', description: 'Authenticated remote Desktop browser relay with explicit Desktop consent' },
   'modules/hermes/routes/profiles.ts': { name: 'Profiles', description: 'Hermes profile management' },
   'modules/hermes/routes/models.ts': { name: 'Models', description: 'Model configuration' },
@@ -71,19 +70,12 @@ const tagMappings = {
   'modules/hermes/routes/legacy-data-migration.ts': { name: 'Data Migration', description: 'One-time legacy Hermes data migration' },
   'modules/hermes/routes/write-gate.ts': { name: 'Write Gate', description: 'Hermes Agent write approval review' },
   'modules/hermes/routes/journey.ts': { name: 'Journey', description: 'Hermes Agent learning journey graph' },
-  'modules/ekko/routes/memory.ts': { name: 'Ekko Memory', description: 'Ekko durable memory management' },
-  'modules/ekko/routes/skills.ts': { name: 'Ekko Skills', description: 'Ekko reusable skill management' },
-  'modules/ekko/routes/mcp.ts': { name: 'Ekko MCP', description: 'Ekko MCP server management' },
-  'modules/ekko/routes/config.ts': { name: 'Ekko Config', description: 'Ekko runtime configuration management' },
-  'modules/studio/routes/workflows.ts': { name: 'Workflows', description: 'Cross-agent workflow orchestration' },
-  'modules/studio/routes/plugins.ts': { name: 'Studio Plugins', description: 'Studio plugin installation, lifecycle, configuration, frontend API bridge, tools, commands, events and automation actions' },
   'modules/studio/routes/agents.ts': { name: 'Studio Agents', description: 'Native and plugin Agent availability, settings, engine installation, removal and automatic update policy' },
   'modules/studio/routes/sessions.ts': { name: 'Sessions', description: 'Cross-agent chat session management' },
   'modules/studio/routes/model-api.ts': { name: 'Model API', description: 'OpenAI Responses-compatible inference across configured providers; external usage accounting' },
   'modules/studio/routes/session-shares.ts': { name: 'Session Shares', description: 'App-bound single-session share tokens, first claim, permissions and revocation' },
   'modules/studio/routes/logs.ts': { name: 'Logs', description: 'Cross-agent log file access' },
   'modules/studio/routes/social-messages.ts': { name: 'Social Messages', description: 'Unified outbound messaging for configured social platforms' },
-  'modules/studio/routes/group-chat.ts': { name: 'Group Chat', description: 'Cross-agent group chat management' },
   'modules/studio/routes/chat-run.ts': { name: 'Chat Run', description: 'Cross-agent chat run HTTP and Socket.IO bridge operations' },
   'modules/studio/routes/chat-webhooks.ts': { name: 'Chat Webhooks', description: 'Cross-agent Chat Run webhook endpoint management' },
   'modules/studio/routes/tts.ts': { name: 'TTS', description: 'Text-to-speech generation and settings' },
@@ -91,22 +83,17 @@ const tagMappings = {
   'modules/studio/routes/jev.ts': { name: 'JEV', description: 'Global TypeSafe JEV configuration and shared Choice, Score, Noul evaluations' },
   'modules/studio/routes/media.ts': { name: 'Media', description: 'Media generation endpoints' },
   'modules/studio/routes/performance-monitor.ts': { name: 'Performance', description: 'Runtime performance monitoring' },
-  'modules/studio/routes/petdex.ts': { name: 'Petdex', description: 'Desktop pet catalog and assets' },
-  'modules/studio/routes/pets.ts': { name: 'Pets', description: 'Per-profile desktop pet settings' },
   'modules/studio/routes/health.ts': { name: 'Health', description: 'Health check' },
   'modules/studio/routes/update.ts': { name: 'Update', description: 'Studio self-update management' },
   'modules/studio/routes/upload.ts': { name: 'Studio Files', description: 'Studio runtime file upload' },
   'modules/studio/routes/auth.ts': { name: 'Auth', description: 'Authentication management' },
   'modules/studio/routes/app-connections.ts': { name: 'App Connections', description: 'Mobile App authorization and connection management' },
   'modules/studio/routes/app-relay.ts': { name: 'App Relay', description: 'Mobile App cloud relay route and connection management' },
-  'modules/studio/routes/mcu-devices.ts': { name: 'MCU Devices', description: 'Microcontroller device management' },
-  'modules/studio/routes/mcu-firmware.ts': { name: 'MCU Firmware', description: 'Microcontroller firmware distribution' },
   'modules/studio/routes/theme.ts': { name: 'Theme', description: 'Per-user appearance settings and background image' },
   'modules/studio/routes/navigation.ts': { name: 'Navigation', description: 'Per-user navigation entries, ordering and explicit plugin opt-in' },
   'modules/studio/routes/announcements.ts': { name: 'Announcements', description: 'Published Studio desktop announcements, newest first' },
   'modules/studio/routes/api-docs.ts': { name: 'API Docs', description: 'OpenAPI route catalog' },
   'modules/studio/routes/agent-status.ts': { name: 'Agent Status', description: 'In-memory Agent installation, version, and source status' },
-  'modules/coding-agents/routes/agents.ts': { name: 'Coding Agents', description: 'Coding agent installation, config, and runs' },
 }
 
 // Extract route definitions from route files
@@ -347,13 +334,6 @@ function addEndpoint(paths, method, path, controllerMethod, tagInfo, content, ma
     operation.responses['400'] = { description: 'Invalid preference or automatic updates are unsupported.' }
     operation.responses['403'] = { description: 'Interactive super administrator login required.' }
     operation.responses['409'] = { description: 'Agent plugin is disabled or unavailable.' }
-  }
-  if (openapiPath === '/api/studio/plugins/{id}/development' && method === 'delete') {
-    operation.summary = 'Unlink development plugin'
-    operation.description = 'Super administrator only. Remove the development registration and stop watching source changes. Source files, the installed snapshot and plugin data are retained.'
-    parameters.push({ name: 'revision', in: 'query', required: true, schema: { type: 'integer', minimum: 0 }, description: 'Current global plugin catalog revision.' })
-    operation.responses['403'] = { description: 'Interactive super administrator login required.' }
-    operation.responses['409'] = { description: 'Catalog revision changed; refresh before retrying.' }
   }
   if (openapiPath === '/api/studio/sessions' && method === 'get') {
     operation.responses['200'] = {
@@ -898,10 +878,6 @@ function generateResponses(path, method) {
     responses['400'] = { $ref: '#/components/responses/BadRequest' }
   }
 
-  if (path === '/api/studio/group-chat/rooms/:roomId/workspace') {
-    responses['403'] = { description: 'Forbidden - Workspace folder is not allowed' }
-    responses['404'] = { $ref: '#/components/responses/NotFound' }
-  }
 
   return responses
 }
@@ -975,68 +951,6 @@ Object.keys(openapi.paths).sort().forEach(key => {
   sortedPaths[key] = openapi.paths[key]
 })
 openapi.paths = sortedPaths
-
-// Add special endpoints after sorting
-const taskInsertion = openapi.paths['/api/studio/person/tasks/{id}/queue/insert'].post
-const taskChatInput = openapi.paths['/api/studio/person/tasks/{id}/chat'].post
-taskChatInput.summary = 'Send a natural-language task follow-up'
-
-taskInsertion.summary = 'Prioritize a queued task message and interrupt the current turn'
-taskInsertion.description = 'Account-owned task operation. Preserves other queued inputs. Returns the durable insertion phase; accepted does not mean the next turn has started. The native runtime must acknowledge interruption before the task scheduler starts the selected input.'
-taskInsertion.requestBody = { required: true, content: { 'application/json': { schema: {
-  type: 'object', required: ['queue_id', 'expected_execution_id', 'expected_revision', 'idempotency_key'],
-  properties: {
-    queue_id: { type: 'string', maxLength: 100, description: 'Pending execution ID from the task chat snapshot.' },
-    expected_execution_id: { type: 'string', maxLength: 100 },
-    expected_revision: { type: 'integer', minimum: 0 },
-    idempotency_key: { type: 'string', maxLength: 200 },
-  },
-} } } }
-for (const status of ['403', '409', '503']) taskInsertion.responses[status] = { description: status === '403' ? 'Resource access revoked' : status === '409' ? 'Stale task, unavailable queue item or unsupported runtime' : 'Runtime temporarily unavailable' }
-
-const taskRemoval = openapi.paths['/api/studio/person/tasks/{id}/queue/remove'].post
-taskRemoval.summary = 'Remove one queued task message without stopping the active turn'
-taskRemoval.description = 'Account-owned, revision-checked and idempotent cancellation of one pending or queued input and its result delivery. Preserves the active worker and all other inputs. Rejects an input that has started or is the target of an active queue insertion.'
-taskRemoval.requestBody = structuredClone(taskInsertion.requestBody)
-taskRemoval.responses['403'] = { description: 'Resource access revoked' }
-taskRemoval.responses['409'] = { description: 'Stale task, started or unavailable queue item, or insertion in progress' }
-
-openapi.paths['/api/studio/sessions/{id}/pin'].post.requestBody = {
-  required: true,
-  content: { 'application/json': { schema: {
-    type: 'object', required: ['is_pinned'], properties: { is_pinned: { type: 'boolean' } },
-  } } },
-}
-
-// Group chat deletion is manager-only and protects the rolling room summary.
-const groupSelectionPath = '/api/studio/group-chat/rooms/{roomId}/message-selection'
-const groupDeletePath = '/api/studio/group-chat/rooms/{roomId}/messages/delete'
-openapi.paths[groupSelectionPath].get.description = 'List complete persisted message/run groups for a managed group room. Summarized prefixes, runs crossing the summary anchor, and unknown summary boundaries are locked. Requires an idle room. Returns an opaque historyRevision to detect concurrent transcript or summary changes.'
-openapi.paths[groupSelectionPath].get.responses['200'] = {
-  description: 'Selection groups and opaque history revision',
-  content: { 'application/json': { schema: { type: 'object', required: ['groups', 'historyRevision'], properties: {
-    historyRevision: { type: 'string' },
-    groups: { type: 'array', items: { type: 'object', required: ['id', 'kind', 'messageIds'], properties: {
-      id: { type: 'string' }, kind: { type: 'string', enum: ['message', 'run'] },
-      messageIds: { type: 'array', items: { type: 'string' } },
-      deleteBlockedReason: { type: 'string', enum: ['summarized', 'summary_boundary_unknown'] },
-    } } },
-  } } } },
-}
-const groupDeleteOperation = openapi.paths[groupDeletePath].post
-groupDeleteOperation.description = 'Permanently delete selected unsummarized group messages. Requires room management permission and the historyRevision from message-selection. Each selected agent message expands to the entire run across pages. Rechecks summary boundaries, revision, active runs, queues and summary work atomically. Preserves the summary and unselected history, updates context token totals and messageDeletionRevision, and broadcasts messages_deleted to room clients. Returns 409 for stale, protected or busy selections.'
-groupDeleteOperation.requestBody = { required: true, content: { 'application/json': { schema: {
-  type: 'object', required: ['messageIds', 'historyRevision'], properties: {
-    messageIds: { type: 'array', minItems: 1, maxItems: 10000, items: { type: 'string', minLength: 1, maxLength: 500 } },
-    historyRevision: { type: 'string', pattern: '^[a-f0-9]{64}$' },
-  },
-} } } }
-groupDeleteOperation.responses['200'] = { description: 'Deletion result; also emitted as messages_deleted', content: { 'application/json': { schema: {
-  type: 'object', required: ['roomId', 'messageIds', 'deletedGroups', 'messageCount', 'totalTokens', 'messageDeletionRevision'], properties: {
-    roomId: { type: 'string' }, messageIds: { type: 'array', items: { type: 'string' } },
-    deletedGroups: { type: 'integer' }, messageCount: { type: 'integer' }, totalTokens: { type: 'integer' }, messageDeletionRevision: { type: 'integer' },
-  },
-} } } }
 
 // Message selection uses persisted identities and a revision checked on deletion.
 const messageSelectionPath = '/api/studio/sessions/{id}/message-selection'
@@ -1351,79 +1265,6 @@ if (!openapi.tags.find(t => t.name === 'Terminal')) {
   openapi.tags.push({ name: 'Terminal', description: 'WebSocket terminal access' })
 }
 
-// DSH Web profile plugins and native schema-based settings.
-const pluginResponse = schema => ({ description: 'Plugin state', content: { 'application/json': { schema } } })
-const pluginError = description => ({ description, content: { 'application/json': { schema: {
-  type: 'object', properties: { code: { type: 'string' }, error: { type: 'string' }, retryable: { type: 'boolean' } },
-} } } })
-const pluginAuth = { security: [{ BearerAuth: [] }], tags: ['Coding Agents'] }
-const codingAgentInstall = openapi.paths['/api/coding-agents/{id}/install'].post
-codingAgentInstall.description = 'Install or update a coding agent. npm-managed agents accept an exact target version or latest. DSH candidates use isolated prefixes and must pass ACP compatibility/startup checks before activation; empty DSH options honor the current pin. Rollback is DSH-only.'
-codingAgentInstall.requestBody = { required: false, content: { 'application/json': { schema: {
-  type: 'object', properties: {
-    version: { type: 'string', description: 'Exact npm version or latest for npm-managed agents. For DSH, latest explicitly removes a pin after successful activation.' },
-    rollback: { type: 'boolean', description: 'DSH only: revalidate and restore the previous working graph, then pin it. Mutually exclusive with version.' },
-  },
-} } } }
-openapi.paths['/api/coding-agents/dsh/plugin-inventory'] = { get: {
-  ...pluginAuth, operationId: 'getNativeDshPluginInventory', summary: 'Discover native DSH preset plugin entries',
-  description: 'Super admin only. Reads the installed CLI dependency graph and native shipped/user preset compositions, recursively flattening groups. Includes disabled entries. Does not execute YAML expressions or connect to the Web runtime. Custom deployment roots and overlays are not resolved. Counts are per preset, not npm package counts. Includes separately counted packages installed in the native Web profile. Runtime phases remain unknown for this static inventory.',
-  responses: { '200': pluginResponse({ type: 'object', properties: {
-    source: { type: 'string', enum: ['native-presets'] }, discovery: { type: 'string', enum: ['shipped-and-user-roots'] },
-    sourceHome: { type: 'string' }, packageVersion: { type: 'string' }, defaultPreset: { type: 'string' }, runtimeConnected: { type: 'boolean', enum: [false] },
-    web: { type: 'object', properties: { profile: { type: 'string', enum: ['web'] }, sourcePath: { type: 'string' }, revision: { type: 'string' }, packages: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, requested: { type: 'string' }, version: { type: 'string' }, bundle: { type: 'boolean' }, containsBrowserPart: { type: 'boolean' }, sourcePath: { type: 'string' }, error: { type: 'string' } } } } } },
-    presets: { type: 'array', items: { type: 'object', properties: {
-      id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, trust: { type: 'string', enum: ['system', 'user'] },
-      sourcePath: { type: 'string' }, isDefault: { type: 'boolean' }, error: { type: 'string' },
-      entries: { type: 'array', items: { type: 'object', properties: {
-        entryId: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, moduleName: { type: 'string' }, configuredEnabled: { oneOf: [{ type: 'boolean' }, { type: 'string', enum: ['conditional'] }] },
-        runtimePhase: { nullable: true, enum: [null] }, groupPath: { type: 'array', items: { type: 'string' } },
-      } } },
-    } } },
-  } }), '401': pluginError('Authentication required'), '403': pluginError('Super admin required'), '422': pluginError('Native inventory unavailable in this installation'), '500': pluginError('Source unavailable') },
-} }
-const packageResponses = { '200': pluginResponse({ type: 'object', additionalProperties: true }), '400': pluginError('Invalid package selection'), '403': pluginError('Super admin required'), '409': pluginError('Another package operation is running'), '412': pluginError('Web profile changed; reload before continuing'), '422': pluginError('Native package command failed'), '503': pluginError('DSH or package manager unavailable') }
-openapi.paths['/api/coding-agents/dsh/web-plugins'] = { post: {
-  ...pluginAuth, operationId: 'changeDshWebPlugins', summary: 'Install or remove packages in the native Web profile',
-  parameters: [{ in: 'header', name: 'If-Match', required: true, schema: { type: 'string' }, description: 'Quoted Web manifest revision from plugin-inventory' }],
-  requestBody: { required: true, content: { 'application/json': { schema: { oneOf: [
-    { type: 'object', required: ['action', 'packageSpec'], properties: { action: { type: 'string', enum: ['install'] }, packageSpec: { type: 'string', description: 'package@exact-version or github:owner/repo#commit' } } },
-    { type: 'object', required: ['action', 'packageName'], properties: { action: { type: 'string', enum: ['remove'] }, packageName: { type: 'string' } } },
-  ] } } } }, responses: packageResponses,
-} }
-openapi.paths['/api/coding-agents/dsh/ui-session'] = { post: {
-  ...pluginAuth, operationId: 'openDshPluginUi', summary: 'Open an authenticated native DSH configuration slot',
-  description: 'Super admin only. Starts the native Web runtime and returns a short-lived scoped frame path. Plugin forms and business APIs are owned by DSH and installed plugins.',
-  responses: { '200': pluginResponse({ type: 'object', properties: { id: { type: 'string' }, path: { type: 'string' } } }), '403': pluginError('Super admin required'), '503': pluginError('Native DSH Web runtime unavailable') },
-} }
-openapi.paths['/api/coding-agents/dsh/ui-session/{id}'] = { delete: {
-  ...pluginAuth, operationId: 'closeDshPluginUi', summary: 'Revoke a native plugin frame session',
-  parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { '204': { description: 'Frame session revoked' }, '403': pluginError('Super admin required') },
-} }
-
-// Studio-owned Agent preset presentation over the existing native DSH host.
-const presetRowSchema = { type: 'object', required: ['id', 'trust', 'isDefault'], properties: {
-  id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, trust: { type: 'string', enum: ['system', 'user'] }, isDefault: { type: 'boolean' }, broken: { type: 'string' },
-} }
-const presetRosterSchema = { type: 'object', required: ['presets', 'authorable'], properties: { presets: { type: 'array', items: presetRowSchema }, authorable: { type: 'boolean' } } }
-const presetErrors = { '400': pluginError('Invalid preset request'), '403': pluginError('Super admin required or shipped preset is read-only'), '404': pluginError('Preset not found'), '422': pluginError('Unavailable preset or invalid operation'), '502': pluginError('Native preset service unavailable'), '503': pluginError('DSH installation unavailable') }
-const presetParameters = [{ in: 'path', name: 'presetId', required: true, schema: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$', maxLength: 200 } }]
-openapi.paths['/api/coding-agents/dsh/session-presets'] = { get: {
-  ...pluginAuth, operationId: 'listDshSessionPresets', summary: 'List DSH modes available when creating a chat',
-  description: 'Available to authenticated chat users. Returns only preset identifiers, names, descriptions, default and availability; does not expose configuration files or authoring operations.',
-  responses: { '200': pluginResponse({ type: 'object', required: ['presets'], properties: { presets: { type: 'array', items: { type: 'object', required: ['id', 'isDefault'], properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, isDefault: { type: 'boolean' }, unavailable: { type: 'boolean' } } } } } }), '502': pluginError('Native preset service unavailable'), '503': pluginError('DSH installation unavailable') },
-} }
-openapi.paths['/api/coding-agents/dsh/agent-presets'] = {
-  get: { ...pluginAuth, operationId: 'listDshAgentPresets', summary: 'List the live native Agent preset roster', description: 'Reuses the existing owned DSH management host, including configured preset roots. Returns names, descriptions, default, authoring availability and broken states.', responses: { '200': pluginResponse(presetRosterSchema), ...presetErrors } },
-  post: { ...pluginAuth, operationId: 'copyDshAgentPreset', summary: 'Duplicate a native Agent preset into its writable source root', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['from', 'id'], properties: { from: { type: 'string' }, id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$', maxLength: 200 }, name: { type: 'string', maxLength: 200 } } } } } }, responses: { '200': pluginResponse(presetRosterSchema), ...presetErrors } },
-}
-openapi.paths['/api/coding-agents/dsh/agent-presets/{presetId}'] = {
-  get: { ...pluginAuth, operationId: 'readDshAgentPreset', summary: 'Read a native preset composition', parameters: presetParameters, responses: { '200': pluginResponse({ type: 'object', properties: { agentPreset: { type: 'string' }, content: { type: 'string' }, name: { type: 'string' }, trust: { type: 'string', enum: ['system', 'user'] } } }), ...presetErrors } },
-  delete: { ...pluginAuth, operationId: 'deleteDshAgentPreset', summary: 'Delete a custom preset directory through DSH', description: 'Native DSH rejects shipped presets and clears a deleted user default. Existing sessions retain their mounted composition.', parameters: presetParameters, responses: { '200': pluginResponse(presetRosterSchema), ...presetErrors } },
-}
-openapi.paths['/api/coding-agents/dsh/agent-presets/{presetId}/default'] = { put: { ...pluginAuth, operationId: 'defaultDshAgentPreset', summary: 'Set the native preset default for new sessions', parameters: presetParameters, responses: { '200': pluginResponse(presetRosterSchema), ...presetErrors } } }
-openapi.paths['/api/coding-agents/dsh/agent-presets/{presetId}/location'] = { post: { ...pluginAuth, operationId: 'locateDshAgentPreset', summary: 'Open a custom preset directory on the DSH host or return its path', parameters: presetParameters, responses: { '200': pluginResponse({ oneOf: [{ type: 'object', required: ['opened'], properties: { opened: { type: 'boolean', enum: [true] } } }, { type: 'object', required: ['opened', 'path'], properties: { opened: { type: 'boolean', enum: [false] }, path: { type: 'string' } } }] }), ...presetErrors } } }
-
 // Share identities use separate headers so App relays cannot replace the cloud
 // account credential with a local Studio JWT.
 openapi.components.securitySchemes.AppAccessToken = { type: 'apiKey', in: 'header', name: 'X-App-Access-Token', description: 'Cloud App access token, verified against /api/app/auth/me.' }
@@ -1683,22 +1524,6 @@ for (const [method, operation] of Object.entries(workspaceDirectoriesPath)) {
   operation.responses['400'] = { description: 'Invalid directory path or favorite value' }
 }
 
-// One native model discovery endpoint for every Coding Agent.
-const codingAgentIds = ['claude-code', 'codex', 'pi', 'grok', 'opencode', 'dsh', 'cursor', 'antigravity', 'qwen', 'kimi', 'codebuddy', 'qoder', 'copilot', 'zcode']
-const nativeModelSchema = {
-  type: 'object', required: ['id', 'name'], properties: {
-    id: { type: 'string', description: 'Native model ID or alias; preserve provider prefixes.' },
-    name: { type: 'string' }, provider: { type: 'string' },
-    resolvedModel: { type: 'string', description: 'Concrete identity from native discovery; execution preserves id.' },
-    isDefault: { type: 'boolean' }, hidden: { type: 'boolean' },
-    contextWindow: { type: 'number' }, maxOutputTokens: { type: 'number' },
-    reasoningEfforts: { type: 'array', items: { type: 'string' } },
-    modelFamily: { type: 'string', description: 'Grouping key for native effort variants; never send it as a model ID.' },
-    modelFamilyName: { type: 'string' },
-    reasoningEffort: { type: 'string', description: 'Fixed effort encoded by this literal native model ID.' },
-    inputModalities: { type: 'array', items: { type: 'string' } },
-  },
-}
 const reasoningOperation = openapi.paths['/api/studio/sessions/{id}/reasoning-effort']?.post
 if (reasoningOperation) {
   reasoningOperation.requestBody = { required: true, content: { 'application/json': { schema: {
@@ -1731,32 +1556,6 @@ openapi.paths['/api/hermes/provider-models'].get = {
     '404': { description: 'Provider not found' },
   },
 }
-openapi.paths['/api/coding-agents/models'] = { get: {
-  tags: ['Coding Agents'], operationId: 'getCodingAgentModels', summary: 'Discover native models for one or all Coding Agents',
-  description: 'Reads native CLI/account/config model directories on this Studio server, independently of Hermes Profiles. No chat prompts are sent. Each agent has its own discovery status; an individual failure does not fail the aggregate request. Successful results cache for 60 seconds and failures for 5 seconds. Refresh bypasses the cache while sharing in-flight requests. Builtin/configured entries do not prove account access. Raw native errors and credentials are never returned.',
-  security: [{ BearerAuth: [] }],
-  parameters: [
-    { name: 'agent', in: 'query', required: false, schema: { type: 'string', enum: codingAgentIds }, description: 'Omit to discover all fourteen agents.' },
-    { name: 'refresh', in: 'query', required: false, schema: { type: 'boolean', default: false } },
-  ],
-  responses: {
-    '200': { description: 'Native directories and individual discovery statuses', content: { 'application/json': { schema: {
-      type: 'object', required: ['agents'], properties: { agents: { type: 'array', items: {
-        type: 'object', required: ['agentId', 'name', 'status', 'source', 'scope', 'models', 'checkedAt', 'cached'], properties: {
-          agentId: { type: 'string', enum: codingAgentIds }, name: { type: 'string' },
-          status: { type: 'string', enum: ['ready', 'empty', 'not_installed', 'auth_required', 'unsupported', 'timeout', 'error'] },
-          source: { type: 'string', enum: ['cli', 'app-server', 'control-protocol', 'sdk', 'acp', 'config'] },
-          scope: { type: 'string', enum: ['available', 'configured', 'builtin'] },
-          models: { type: 'array', items: nativeModelSchema }, checkedAt: { type: 'string', format: 'date-time' }, cached: { type: 'boolean' },
-        },
-      } } },
-    } } } },
-    '400': { description: 'Unknown agent or invalid query parameters' },
-    '401': { $ref: '#/components/responses/Unauthorized' },
-    '500': { description: 'Unable to initialize native model discovery' },
-  },
-} }
-
 const usageStatsOperation = openapi.paths['/api/studio/usage/stats']?.get
 if (usageStatsOperation) {
   usageStatsOperation.description = 'Aggregates one usage origin across accessible Profiles. Defaults to internal (existing sessions, workflows and coding agents). External includes every Model API request, even when Studio calls its own endpoint. The categories can represent the same physical upstream call and must not be summed as a deduplicated total. Account means the session owner for internal usage and the authenticated API caller for external usage; unknown historical ownership remains unassigned.'
@@ -1956,30 +1755,6 @@ if (browserRelayOperation) {
   browserRelayOperation.responses['409'] = { description: 'Unavailable, ambiguous, disconnected, revoked or invalid browser operation' }
 }
 
-const pluginBrowserOperation = openapi.paths['/api/studio/plugins/{id}/browser']?.post
-if (pluginBrowserOperation) {
-  pluginBrowserOperation.summary = 'Call the plugin SDK v1 Desktop browser module'
-  pluginBrowserOperation.description = 'Requires an enabled SDK v1 plugin declaring browser.cdp. Uses the actual caller account/Profile and the original authorized Desktop binding. CDP is scoped to a tab and known iframe sessions; browser-process Browser/Target commands are unavailable. Existing control leases, user takeover, cancellation and remote-control revocation apply. No Studio authentication token or debugging endpoint is returned.'
-  pluginBrowserOperation.requestBody = { required: true, content: { 'application/json': { schema: {
-    type: 'object', required: ['method'], additionalProperties: false,
-    properties: {
-      method: { type: 'string', enum: ['tabs.list', 'tabs.create', 'tabs.close', 'cdp.attach', 'cdp.send', 'cdp.events', 'lease.release'] },
-      sessionId: { type: 'string', description: 'Optional accessible Studio session; never a CDP frame session.' },
-      params: { type: 'object', properties: {
-        tab_id: { type: 'string' }, url: { type: 'string' }, method: { type: 'string', description: 'Tab CDP Domain.command, such as Runtime.evaluate.' },
-        params: { type: 'object', additionalProperties: true }, session_id: { type: 'string', description: 'Known child-frame CDP session returned by attach.' },
-        cursor: { type: 'integer', minimum: 0 }, limit: { type: 'integer', minimum: 1, maximum: 64, default: 32 },
-      } },
-    },
-  } } } }
-  pluginBrowserOperation.responses = {
-    '200': { description: 'The method result directly: tabs, attach cursor/sessions, raw CDP result, paginated events or release status.' },
-    '401': { $ref: '#/components/responses/Unauthorized' },
-    '403': { description: 'Missing browser.cdp permission or account/Profile access.' },
-    '409': { description: 'Plugin/Desktop unavailable, original target lost, tab owned by another client or control revoked.' },
-  }
-}
-
 // Durable session goals are maintained by the current conversation model, separate from run plans.
 openapi.components.schemas.SessionTask = {
   type: 'object', required: ['id', 'title', 'summary', 'status', 'source_message_id', 'created_at', 'updated_at'],
@@ -2095,87 +1870,11 @@ for (const action of ['list', 'update']) {
   delete operation.responses['404']
 }
 
-// Person uses account identity from the login token; profile/model refs are resources, never ownership.
-const personFields = {
-  session_id: { type: 'string', description: 'Owning Person conversation ID. Required for new work; continuations preserve the existing task conversation.' },
-  action: { type: 'string' }, idempotency_key: { type: 'string', maxLength: 200 }, expected_revision: { type: 'integer', minimum: 0 },
-  task_id: { type: 'string' }, execution_id: { type: 'string', description: 'Required with task_id and expected_revision for stop; query the current execution first. Stops only this occurrence, keeping the goal and future schedules.' }, schedule_id: { type: 'string' }, agent_id: { type: 'string', description: 'Configured execution agent ID; omitted selects the sole saved preset. At least one preset is required.' },
-  title: { type: 'string', maxLength: 200 }, goal: { type: 'string', maxLength: 8000 },
-  start: { type: 'boolean', default: true },
-}
-const personAcceptanceInput = { type:'object',additionalProperties:false,required:['enabled'],properties:{ enabled:{type:'boolean',default:false},criteria:{type:'array',minItems:1,maxItems:20,items:{type:'string',minLength:1,maxLength:2000}},verifier_agent_id:{type:'string',minLength:1,maxLength:100},reviewer_session_id:{type:'string',minLength:1,maxLength:100,description:'Optional named reviewing Bot conversation. Its linked review task and decision callback belong to this Bot; decisions return to the original developer Bot for repair/reporting. Worker preset identity does not replace Bot identity.'},max_attempts:{type:'integer',minimum:1,maximum:5,default:3},timeout_minutes:{type:'integer',minimum:1,maximum:120,default:30} } }
-const personAcceptanceDecision = { type:'object',additionalProperties:false,required:['verdict','summary','checks'],description:'Bot decision tool arguments after reading an ordinary verifier report; never a required Agent response format.',properties:{
-  verdict:{type:'string',enum:['passed','failed','blocked']},summary:{type:'string',minLength:1,maxLength:4000},checks:{type:'array',minItems:1,maxItems:20,items:{type:'object',additionalProperties:false,required:['criterion_id','status','findings','evidence','issues'],properties:{
-    criterion_id:{type:'string',minLength:1,maxLength:100},status:{type:'string',enum:['passed','failed','blocked']},findings:{type:'string',minLength:1,maxLength:4000},evidence:{type:'array',maxItems:10,items:{type:'object',additionalProperties:false,required:['path','description'],properties:{path:{type:'string',minLength:1,maxLength:4000},description:{type:'string',minLength:1,maxLength:2000}}}},
-    issues:{type:'array',maxItems:20,description:'Explicit product issue reconciliation. Unresolved in-scope defects require repair even when non-blocking. Resolved/out_of_scope needs a concrete reason.',items:{type:'object',additionalProperties:false,required:['description','disposition','reason'],properties:{description:{type:'string',minLength:1,maxLength:2000},disposition:{type:'string',enum:['repair','resolved','out_of_scope']},reason:{type:'string',minLength:1,maxLength:2000}}}},
-  }}},
-} }
-const personBodies = {
-  '/clear': {fields:{session_id:personFields.session_id,expected_history_revision:{type:'integer',minimum:0}},required:['session_id','expected_history_revision']},
-  '/settings': { fields: { session_id: {type:'string',minLength:1,maxLength:100,description:'Owned Person conversation ID. Required for model, reasoning_effort or use_global_default changes; these settings are stored only for this session.'}, workspace: {type:'string',maxLength:4000,description:'Shared absolute working directory for all Person background tasks; empty restores the account private workspace. Requires all tasks and deliveries to be idle. Existing tasks use it on their next execution.'}, agents: {type:'array', maxItems:20, description:'Account-shared execution presets; required only for background tasks. Direct chat and dialogue stages need no worker preset.', items:{type:'object',required:['id','name','description','selection'],properties:{id:{type:'string'},name:{type:'string'},description:{type:'string'},selection:{type:'object',required:['runtime','mode','profile','model'],properties:{runtime:{type:'string'},mode:{type:'string',enum:['scoped','global']},profile:{type:'string'},provider:{type:'string'},model:{type:'string'},reasoningEffort:{type:'string'}}}}}}, use_global_default: {type:'boolean'}, model: {type:'object',properties:{profile:{type:'string'},provider:{type:'string'},model:{type:'string'}},required:['profile','provider','model']}, reasoning_effort: {type:'string',enum:['','none','minimal','low','medium','high','xhigh','max']}, expected_revision: personFields.expected_revision, timezone: { type:'string' }, maxSteps:{type:'integer',minimum:2,maximum:30}, compressionThreshold:{type:'number',nullable:true,minimum:0.05,maximum:0.95,description:'Fraction of the current interaction model context window that triggers compression; null inherits the global threshold. Model capacity is resolved automatically.'},maxConcurrentTasks:{type:'integer',minimum:1,maximum:12,default:6,description:'Account-shared concurrency across all Person BOTs; additional tasks queue.'},taskTimeoutMinutes:{type:'integer',default:60,oneOf:[{type:'integer',enum:[-1]},{type:'integer',minimum:1,maximum:35791}],description:'Account-shared wall-clock limit in minutes for each subsequent Person background task run. Defaults to 60 for existing and new accounts; -1 disables the wall-clock timer. Current runs retain their starting limit.'} }, required:['expected_revision'], method:'put' },
-  '/tasks/{id}/chat': {fields:{execution_id:{type:'string',description:'Execution whose conversation receives this follow-up; defaults to current.'},expected_execution_id:{type:'string',nullable:true,description:'Current task execution ID for concurrency checks.'},input:{type:'array',minItems:1,maxItems:50,items:{oneOf:[{type:'object',required:['type','text'],properties:{type:{type:'string',enum:['text']},text:{type:'string',maxLength:32000}}},{type:'object',required:['type','name','path'],properties:{type:{type:'string',enum:['file','image']},name:{type:'string'},path:{type:'string'},media_type:{type:'string'},context:{type:'string'},video_frame:{type:'boolean'}}}]}},expected_revision:personFields.expected_revision,idempotency_key:personFields.idempotency_key},required:['input','expected_revision','idempotency_key']},
-  '/conversations': {fields:{title:{type:'string',minLength:1,maxLength:100,description:'BOT name, unique among this account’s Person conversations after trimming, Unicode NFKC normalization and lowercasing.'},bot_type:{type:'string',default:'zhezhe',description:'Registered bot appearance, independent of conversation title and Agent runtime.'},model:{type:'object',required:['profile','provider','model'],properties:{profile:{type:'string'},provider:{type:'string'},model:{type:'string'}}},reasoning_effort:{type:'string'},workspace:{type:'string',nullable:true,maxLength:4000,description:'Optional existing absolute directory for this Bot. Omitted, null or blank creates an independent per-session workspace using the Ekko single-chat directory manager. The effective real path is persisted; invalid manual paths and default provisioning failures return WORKSPACE_UNAVAILABLE without creating a Bot. Other Bot bindings and account settings are unchanged.'},expected_revision:{...personFields.expected_revision,description:'Optional current account settings revision; when supplied, stale values return HTTP 409 before creation.'}},required:['title']},
-  '/conversations/{id}': {fields:{expected_history_revision:{type:'integer',minimum:0}},required:['expected_history_revision'],method:'delete'},
-  '/flows/query': {fields:{flow_id:{type:'string'},session_id:personFields.session_id,offset:{type:'integer',minimum:0}}},
-  '/flows/apply': {fields:{action:{type:'string',enum:['create','stop','resume']},idempotency_key:personFields.idempotency_key,
-    flow_id:{type:'string'},expected_revision:personFields.expected_revision,session_id:personFields.session_id,title:personFields.title,goal:personFields.goal,
-    rounds:{type:'integer',minimum:0,maximum:1000,default:1,description:'Total rounds; 0 repeats until explicitly stopped. Opt in only when requested.'},
-    stages:{type:'array',minItems:1,maxItems:13,items:{type:'object',additionalProperties:false,required:['session_id','goal','return_expectation'],properties:{group:{type:'integer',minimum:0,maximum:12},session_id:personFields.session_id,goal:personFields.goal,return_expectation:{type:'string',minLength:1,maxLength:4000}}}}},required:['action','idempotency_key']},
-  '/tasks/query': {fields:{session_id:personFields.session_id,search:{type:'string'},offset:{type:'integer',minimum:0},status:{type:'string',enum:['','open','completed','closed']},order:{type:'string',enum:['newest','oldest']},limit:{type:'integer',minimum:1,maximum:100}}},
-  '/tasks/apply': {fields:{...personFields,acceptance:personAcceptanceInput,verification_execution_id:{type:'string',description:'record_acceptance: exact current finished verification execution.'},report:personAcceptanceDecision,action:{type:'string',enum:['create','adopt','update','start','stop','close','reopen','configure_acceptance','verify','record_acceptance']}},required:['action','idempotency_key']},
-  '/schedules/apply': {fields:{mode:{type:'string',enum:['assistant','worker'],description:'Required on create. Assistant uses session_id/title/goal and optional workers; worker uses task_id.'},session_id:personFields.session_id,title:personFields.title,goal:personFields.goal,action:{type:'string',enum:['create','update','pause','resume','cancel','delete']},idempotency_key:personFields.idempotency_key,expected_revision:personFields.expected_revision,task_id:personFields.task_id,schedule_id:personFields.schedule_id,kind:{type:'string',enum:['once','cron']},expression:{type:'string',description:'ISO date with offset or five-field cron'},timezone:{type:'string'},misfire:{type:'string',enum:['skip','run_latest']}},required:['action','idempotency_key']},
-  '/interactions/{id}/answer': {fields:{answer:{type:'string',maxLength:4000},expected_revision:personFields.expected_revision},required:['answer','expected_revision']},
-  '/memory': {fields:{id:{type:'string'},forget:{type:'boolean',enum:[true]},expected_revision:{type:'integer',minimum:1}},required:['id','forget','expected_revision']},
-}
-for (const [suffix, schema] of Object.entries(personBodies)) {
-  const operation = openapi.paths['/api/studio/person'+suffix]?.[schema.method || 'post']
-  if (!operation) throw new Error('Missing Person API: '+suffix)
-  operation.requestBody={required:true,content:{'application/json':{schema:{type:'object',properties:schema.fields,required:schema.required || []}}}}
-  if (suffix === '/settings') operation.requestBody.content['application/json'].schema.allOf = ['model', 'reasoning_effort', 'use_global_default'].map(key => ({ anyOf: [{ not: { required: [key] } }, { required: ['session_id'] }] }))
-  operation.description='Studio user login required. Account isolation is enforced by the server. Mutations use current revisions; task and schedule operations require an idempotency key. Worker question answers are delivered through their original interactive runtime.'
-}
-
-openapi.paths['/api/studio/person'].get.parameters = [
-  { name: 'session_id', in: 'query', schema: { type: 'string' }, description: 'Selected owned conversation; omitted returns shared settings with session=null and creates no conversation.' },
-  { name: 'include_flows', in: 'query', schema: { type: 'boolean', default: true }, description: 'Include collaboration history and activity. Studio uses false because resume and person.updated deliver personFlows with the conversation.' },
-]
-openapi.paths['/api/studio/person/conversations'].get.parameters = [
-  { name: 'search', in: 'query', schema: { type: 'string', maxLength: 200 }, description: 'Search owned Person conversation names and message contents only.' },
-  { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0 } },
-]
-openapi.paths['/api/studio/person/conversations'].post.description = 'Create an account-owned, user-named conversation with a generated session ID and a persisted bot_type (defaults to zhezhe). Duplicate BOT names return HTTP 409 with code PERSON_BOT_NAME_EXISTS; concurrent creates are checked in the insertion transaction. Optional model and reasoning_effort apply only to the new conversation. Omitted, null or blank workspace creates an independent default directory using the Ekko single-chat directory manager. A nonblank workspace must be an existing accessible absolute directory. Its real path is persisted only for this Bot; old bindings and account settings are unchanged. Directory provisioning or access failures return HTTP 409 with code WORKSPACE_UNAVAILABLE. Workspace files survive conversation deletion; running an existing Bot never silently changes or recreates its bound directory. Optional expected_revision is checked before creation. Unknown bot types are rejected. Memory and Agent presets remain shared across the account.'
-openapi.paths['/api/studio/person/conversations/{id}'].delete.description = 'Delete the owned conversation and its task graph after stopping main and worker executions. Cancels schedules and callbacks; waits for native stop acknowledgement. Keeps account memory, settings, workspace files and other conversations. No data migration or task reassignment.'
-
-openapi.paths['/api/studio/person/tasks/apply'].post.description += ' Optional acceptance is off by default. Configure on create/adopt or configure_acceptance before the first execution. Development finishes while the goal stays open. Newly configured acceptance uses host-owned automatic progression: the host dispatches a linked acceptance task, continues the original developer after a recorded product failure, and reuses the SAME acceptance task and Agent with a fresh execution for re-verification. Existing Bot-driven cycles retain explicit verify and continue: verify uses task_id, expected_revision and idempotency_key. Invalid review evidence can be corrected in the decision or rechecked through the existing acceptance task without rerunning development. Attempt and total-time budgets survive repair rounds. The host blocks unaccepted goal completion in SQLite. Existing legacy executions retain their old receipts. Direct stages, assistant schedules and legacy next_steps do not support direct acceptance. During a Bot acceptance cycle, development follow-up queuing and queue insertion are rejected explicitly. Due worker occurrences treat unsettled acceptance as busy and use the existing skip policy. Verification tasks cannot be independently scheduled or reconfigured.'
-openapi.paths['/api/studio/person/tasks/apply'].post.description += ' Independent Agents receive readable requirement/checklist briefs and return ordinary written reports without a fixed format. A successful verification execution enters awaiting_review, keeping both goals open. Bot reads the report and records its evidence-backed per-criterion decision with action=record_acceptance on the development task, task_id, expected_revision, expected_execution_id, verification_execution_id, report and idempotency_key. The host checks current identities, deadline and actual evidence before allowing completion. Missing evidence can be corrected in the decision arguments or rechecked using verify; newly configured acceptance automatically dispatches verification, continues the same developer for recorded product defects and re-verifies the repaired result using the same linked task. Missing Bot decisions are retried at most three decision turns per verification attempt, then blocked; overall round and deadline budgets are preserved. Environment blockers, stop and interruption do not retry development. Persisted earlier cycles retain their prior callback contract. Runtime success and report keywords never complete acceptance.'
-openapi.paths['/api/studio/person/tasks/apply'].post.description += ' reviewer_session_id binds an explicitly named reviewing Bot, independently of verifier_agent_id. Its decision is returned durably to the original developer Bot without a duplicate role flow. Every decision check reconciles issues: unresolved in-scope issues normalize passed into failed and trigger repair; non-blocking labels do not waive defects. Resolved/out_of_scope requires a reason. Versioned decision receipts preserve historical validated results and fence stale return callbacks.'
-openapi.paths['/api/studio/person/flows/query'].post.description = 'List up to 50 owned flows per page, most recently updated first, optionally filtered by involved conversation. Use offset for older flows, or read one flow_id. Includes ordered role stages with group_position, Bot appearance, current-generation delivery state/error, original result references and child tasks with actual execution state and Agent runtime. current_position identifies the current execution group; every role in that group can be active.'
-openapi.paths['/api/studio/person/flows/{id}/messages'].get.parameters.push(
-  {name:'before_id',in:'query',schema:{type:'integer',minimum:0},description:'Exclusive message ID cursor for earlier entries; omit for the latest page.'},
-  {name:'limit',in:'query',schema:{type:'integer',minimum:1,maximum:200,default:100}},
-)
-openapi.paths['/api/studio/person/flows/{id}/messages'].get.description = 'Read the original visible messages of one account-owned collaboration in a unified conversation. Correlates exact creator/stage run identities across rounds and resume generations; never includes unrelated turns from the same Bot. Older flows use their exact persisted confirmations and result references. Returns flow metadata, chronological messages with source Bot identity, has_more, next_before_id and history_key. Hidden reasoning, tool payloads and system prompts are projected out as in ordinary Bot chat. Cleared/deleted creator history is unavailable. Read-only; does not copy messages, mark participant chats read, send messages or wake any Bot.'
-openapi.paths['/api/studio/person/flows/apply'].post.description = 'Create a flow with session_id (creator), title, goal and stages (session_id, goal, return_expectation). Omit group on all stages for serial execution, or set ordered contiguous group numbers from zero on every stage: 0,0,1 runs A and B in parallel then C. Each role appears once per group; the creator may join a first parallel group. The next group receives every previous-group result only after all are saved. No execution preset is required. Stop/resume require flow_id and current expected_revision. Stop cancels all stage turns, deliveries and workers; resume requeues only unfinished branches with a new generation, preserving completed results. Only an assigned live model turn may prepare its branch completion; its stage and generation fence the operation, so peer revision changes do not require retries. The host commits it after saving its final result. Route and creator are immutable. Optional rounds defaults to 1; 2–1000 repeats that many rounds, while 0 repeats until explicitly stopped. Each round preserves result message references and passes its last group to the next round’s first group. Stop/resume retain the current round. Completion alone does not create an unread notification or wake the creator; save a later recipient stage when a return is requested. If a saved reply omits completion with no outstanding work or decision, the host makes at most two persisted status-only confirmation attempts with the same Bot, without task tools or a second result. Exhaustion, missing input and execution failures block downstream progression and retain original results; explicit resume confirms saved candidates rather than rerunning them. Claims are fenced by stage, generation, original run/message and a durable lease.'
-openapi.paths['/api/studio/person/schedules/apply'].post.description += ' Delete requires schedule_id and current expected_revision. It removes the schedule and occurrence metadata, stops future triggers and preserves tasks, execution history, running work and result delivery. Exact retries with the same idempotency key return the deletion receipt.'
-openapi.paths['/api/studio/person/memory'].post.summary = 'Delete Person memory'
-openapi.paths['/api/studio/person/memory'].post.description = 'Studio user login required. Permanently delete one account-owned memory card at its current revision. New memories and corrections are made through the Person conversation.'
-openapi.paths['/api/studio/person/tasks/{id}/chat'].get.parameters.push({name:'execution_id',in:'query',schema:{type:'string'},description:'Select an owned execution conversation; omitted selects the current execution. Returns null session before the first run.'})
-openapi.paths['/api/studio/person/tasks/{id}/chat'].get.description = 'Open the selected account-owned execution conversation. Each fresh task start and scheduled occurrence has an independent session. Returns recent conversation entries, task and session metadata for standard socket resume. Corrections reuse the original conversation, preserving its messages and native session identity. It stays excluded from ordinary session lists. Read-only history is permitted to its owner; direct run, abort and other session mutations remain forbidden. Enabled tasks also return acceptance with immutable snapshot, state/reason/deadline and ordered attempts containing actual verifier session/run IDs, ordinary report text, Bot decision/actor receipt, errors and host-computed evidence path/size/SHA-256. Statuses include pending, developing, awaiting_dispatch, verification_pending, awaiting_review, repair_required, passed, failed, blocked and interrupted. No independent verification is claimed when the native run identity or evidence is missing.'
-taskChatInput.description = 'The server compares this user input with the saved goal and conversation. Compatible additions queue normally; a replacement instruction updates the goal and title, invalidates obsolete pending work/results, and waits for confirmed termination before continuing. No intent/mode parameter is needed. Rejected or unclear classification never silently starts replacement work; retry with the same idempotency key. Observed revision and execution checks remain authoritative.'
-taskChatInput.description += ' Corrections stop the current execution, then send the latest complete requirements in the SAME task conversation after native termination. Earlier execution links retain historical receipts in this same conversation; fresh task controls target the current execution. A separate obsolete conversation remains readable but cannot receive new work. An explicit stop-only instruction uses the existing stop operation without creating a replacement.'
-
-openapi.paths['/api/studio/person/clear'].post.summary = 'Clear Person chat history and tasks'
-openapi.paths['/api/studio/person/clear'].post.description = 'Clear only the specified owned Person conversation, its tasks, hidden worker conversations, execution records and schedules atomically. Running replies/tasks and pending deliveries return 409; expected_history_revision must match the Person snapshot. Preserves memories, settings, usage ledger and workspace files. Broadcasts cleared conversation state to connected views.'
-openapi.paths['/api/studio/person/clear'].post.responses['409'] = { description: 'Person is busy, has pending results, or the history revision changed' }
-
 // Write output
 const outputPath = join(rootDir, 'docs/openapi.json')
 const controlOperations = [
   ['post', '/api/studio/sessions', 'Sessions', 'createEmptyStudioSession', 'Create an empty session without starting a model run', { title: { type: 'string', maxLength: 500 }, agent: { type: 'string', default: 'ekko-agent' }, mode: { type: 'string', enum: ['scoped', 'global'] } }, []],
   ['post', '/api/studio/sessions/{id}/stop', 'Sessions', 'stopStudioSession', 'Stop the current run without deleting the session; returns ok, session_id and stopped. Uses the same queue behavior as the chat UI. Workflow/group runs must use their own stop operations.', {}, []],
-  ['get', '/api/studio/group-chat/rooms/{roomId}/messages', 'Group Chat', 'listGroupChatMessages', 'Read persisted group messages with room readership authorization', null, []],
-  ['post', '/api/studio/group-chat/rooms/{roomId}/messages', 'Group Chat', 'sendGroupChatMessage', 'Send a message as the authenticated human member; mention routing uses the normal group transport and permissions', { content: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'object', additionalProperties: true } }] }, mentions: { type: 'array', items: { type: 'object', additionalProperties: true } } }, ['content']],
-  ['post', '/api/studio/group-chat/rooms/{roomId}/stop', 'Group Chat', 'stopGroupChatAgent', 'Interrupt one named Agent using the same ownership checks as the group chat UI', { agentName: { type: 'string', minLength: 1 } }, ['agentName']],
 ]
 for (const [method, path, tag, operationId, summary, properties, required] of controlOperations) {
   const parameters = [...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({ name, in: 'path', required: true, schema: { type: 'string' } }))
@@ -2187,34 +1886,6 @@ for (const [method, path, tag, operationId, summary, properties, required] of co
     ...(properties ? { requestBody: { required: required.length > 0, content: { 'application/json': { schema: { type: 'object', properties, required } } } } } : {}) }
 }
 openapi.paths['/api/studio/chat-run/runs'].post.responses['202'] = { description: 'Run accepted or queued; JSON includes status, session_id and available run_id/queue_id' }
-const pluginOperations = [
-  ['get', '/development', 'listStudioDevelopmentPlugins', 'List locally registered development projects and build status; super administrator login required', null],
-  ['post', '/{id}/development', 'startStudioPluginDevelopment', 'Trust, build, enable and watch a registered project; existing configuration and data are preserved', { revision: { type: 'integer' }, trusted: { type: 'boolean', enum: [true] } }],
-  ['get', '', 'listStudioPlugins', 'List globally installed plugins and registered tools, commands and actions for every account; no Profile selection required', null],
-  ['post', '/install', 'installStudioPlugin', 'Install or upgrade a trusted compiled plugin; requires a super administrator login', { source: { type: 'string', description: 'Absolute local directory, package@exact-version, github:owner/repo#40-character-commit, or git+https GitLab.com/Gitee repository pinned to a full commit' }, revision: { type: 'integer' }, trusted: { type: 'boolean', enum: [true] }, pluginId: { type: 'string', description: 'Existing plugin id when upgrading' }, expectedVersion: { type: 'string', maxLength: 128, description: 'Optional exact manifest version; a mismatch leaves the existing installation unchanged' } }],
-  ['patch', '/{id}', 'updateStudioPlugin', 'Globally enable, disable, configure, reload, roll back or uninstall a plugin', { revision: { type: 'integer' }, enabled: { type: 'boolean' }, config: { type: 'object', additionalProperties: true }, action: { type: 'string', enum: ['reload', 'rollback', 'uninstall', 'stop-development'] } }],
-  ['get', '/{id}/client', 'getStudioPluginClient', 'Read the enabled plugin frontend module as JSON {source}', null],
-  ['get', '/{id}/logs', 'getStudioPluginLogs', 'Read the latest plugin logs; requires a super administrator login', null],
-  ['get', '/events', 'pollStudioPluginEvents', 'Poll user/profile-scoped plugin events with generation and cursor', null],
-  ['post', '/{id}/invoke', 'invokeStudioPlugin', 'Invoke an enabled plugin RPC, tool, command or automation action', { kind: { type: 'string', enum: ['rpc', 'tool', 'command', 'action'] }, name: { type: 'string' }, input: {}, sessionId: { type: 'string' } }],
-  ['post', '/{id}/api', 'requestStudioPluginApi', 'Call an existing Studio JSON API using the plugin capabilities and current user permissions', { path: { type: 'string' }, options: { type: 'object', properties: { method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }, query: { type: 'object', additionalProperties: true }, body: {} } }, sessionId: { type: 'string' } }],
-  ['post', '/{id}/storage', 'accessStudioPluginStorage', 'Access global plugin JSON storage with optional developer namespaces; requires storage.client; missing keys return present=false', { action: { type: 'string', enum: ['get', 'set', 'delete', 'keys'] }, key: { type: 'string' }, value: {}, namespace: { type: 'array', maxItems: 16, items: { type: 'string', minLength: 1, maxLength: 256 } }, sessionId: { type: 'string' } }],
-]
-delete openapi.paths['/api/studio/plugins/']
-for (const [method, suffix, operationId, summary, properties] of pluginOperations) {
-  const path = `/api/studio/plugins${suffix}`
-  const globalOperation = ['', '/install', '/{id}', '/{id}/logs', '/development', '/{id}/development'].includes(suffix)
-  const parameters = globalOperation ? [] : [{ name: 'profile', in: 'query', schema: { type: 'string' }, description: 'Execution context only; installations and enablement are global. Managed run credentials remain bound to their run Profile.' }]
-  if (suffix.includes('{id}')) parameters.push({ name: 'id', in: 'path', required: true, schema: { type: 'string' } })
-  if (suffix === '/events') parameters.push(...['cursor', 'pluginId', 'sessionId'].map(name => ({ name, in: 'query', schema: { type: name === 'cursor' ? 'integer' : 'string' } })))
-  openapi.paths[path] ||= {}
-  openapi.paths[path][method] = { tags: ['Studio Plugins'], operationId, summary, parameters, security: [{ BearerAuth: [] }],
-    responses: { 200: { description: 'JSON result' }, 403: { description: 'User, Profile or capability denied' }, 409: { description: 'Plugin unavailable, dependency failure or stale revision' } },
-    ...(properties ? { requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties,
-      required: suffix === '/{id}/development' ? ['revision', 'trusted'] : suffix === '/install' ? ['source', 'revision', 'trusted'] : method === 'patch' ? ['revision'] : suffix.endsWith('/invoke') ? ['kind', 'name'] : suffix.endsWith('/api') ? ['path'] : ['action'],
-    } } } } } : {}),
-  }
-}
 const navigationSchema = { type: 'object', additionalProperties: false, required: ['items'], properties: {
   items: { type: 'array', maxItems: 201, uniqueItems: true, items: { type: 'string' }, description: 'Ordered built-in IDs or plugin:<pluginId>/<viewId>. New plugin selections must target active registered navigation.main entries.' },
 } }
@@ -2229,7 +1900,6 @@ openapi.paths['/api/navigation'].put.responses['400'] = { description: 'Invalid,
 for (const base of [
   '/api/studio/files',
   '/api/studio/sessions/{id}/workspace-file',
-  '/api/studio/group-chat/rooms/{roomId}/workspace-file',
 ]) {
   const write = openapi.paths[base + '/write'].put
   const schema = write.requestBody.content['application/json'].schema

@@ -238,7 +238,8 @@ function gatewayAutostartDisabled(): boolean {
 }
 
 function skillInjectionDisabled(): boolean {
-  return envFlagEnabled('HERMES_WEB_UI_DISABLE_SKILL_INJECTION')
+  // hermes-web v0.2: opt-in only — the web UI must not write Hermes skills by default.
+  return !envFlagEnabled('HERMES_WEB_UI_ENABLE_SKILL_INJECTION')
 }
 
 async function startRuntimeServicesBeforeListen(hermesAvailable: boolean): Promise<void> {
@@ -371,7 +372,7 @@ export async function bootstrap() {
   console.log(`[bootstrap] Hermes Agent inventory status=${hermesAgentAvailable ? 'available' : 'not-installed'}`)
   await initLoginLimiter()
   if (skillInjectionDisabled()) {
-    console.log('[bootstrap] bundled skill injection disabled by HERMES_WEB_UI_DISABLE_SKILL_INJECTION')
+    console.log('[bootstrap] bundled skill injection disabled (set HERMES_WEB_UI_ENABLE_SKILL_INJECTION=1 to enable)')
   } else {
     try {
       const skillInjector = new HermesSkillInjector()
@@ -589,7 +590,14 @@ export async function bootstrap() {
     name: 'LAN discovery responder',
     close: stopLanDiscoveryResponder,
   })
-  refreshConfiguredProviderModelCatalogsInBackground('bootstrap')
+  // hermes-web v0.2: startup model-catalog refresh probes every profile×provider
+  // credential and mutates the Hermes credential pool (request_count/last_status).
+  // Off by default so the web UI never spends Hermes credentials unattended.
+  if (envFlagEnabled('HERMES_WEB_UI_ENABLE_MODEL_CATALOG_REFRESH')) {
+    refreshConfiguredProviderModelCatalogsInBackground('bootstrap')
+  } else {
+    console.log('[bootstrap] startup model-catalog refresh disabled (set HERMES_WEB_UI_ENABLE_MODEL_CATALOG_REFRESH=1 to enable)')
+  }
 
   if (isDesktopRuntime()) {
     await startRuntimeServicesAfterListen(hermesAgentAvailable)

@@ -9,10 +9,6 @@ import { useAppStore } from "@/stores/hermes/app";
 import RouteLinkItem from "@/components/common/RouteLinkItem.vue";
 import PageSidebarFooter from "@/components/layout/PageSidebarFooter.vue";
 import { isStoredSuperAdmin } from "@/api/client";
-import { usePluginCatalog, pluginNavigation, pluginPageLocation } from '@/composables/usePluginCatalog';
-import PluginNavigationIcon from '@/components/plugins/PluginNavigationIcon.vue';
-const { snapshot: pluginSnapshot } = usePluginCatalog();
-const pluginSettings = computed(() => pluginSnapshot.value.plugins.filter(plugin => plugin.status === 'active').flatMap(plugin => pluginNavigation(plugin, 'settings').map(view => ({ plugin, view }))));
 
 const { t } = useI18n();
 const route = useRoute();
@@ -174,28 +170,6 @@ function handleSidebarClick(event: MouseEvent) {
         <span>{{ t("sidebar.theme") }}</span>
       </RouteLinkItem>
       <RouteLinkItem
-        class="nav-item"
-        :to="{ name: 'hermes.petdex' }"
-        :active="selectedKey === 'hermes.petdex'"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M12 3l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8V7l7-4z" />
-          <path d="M9 11h.01" />
-          <path d="M15 11h.01" />
-          <path d="M9.5 15c1.6 1.1 3.4 1.1 5 0" />
-        </svg>
-        <span>{{ t("sidebar.petdex") }}</span>
-      </RouteLinkItem>
-      <RouteLinkItem
         v-if="isSuperAdmin"
         class="nav-item"
         :to="{ name: 'hermes.profiles' }"
@@ -237,9 +211,6 @@ function handleSidebarClick(event: MouseEvent) {
           />
         </svg>
         <span>{{ t("sidebar.settings") }}</span>
-      </RouteLinkItem>
-      <RouteLinkItem v-for="{ plugin, view } in pluginSettings" :key="plugin.manifest.id + ':' + view.id" class="nav-item" :to="pluginPageLocation(plugin, view.id)" :active="route.name === 'studio.pluginSettings' && route.params.pluginId === plugin.manifest.id && route.params.viewId === view.id" :title="view.title">
-        <PluginNavigationIcon :icon="view.icon" /><span>{{ view.title }}</span>
       </RouteLinkItem>
     </nav>
 

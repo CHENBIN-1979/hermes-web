@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import PluginWorkspaceSidebar from "@/components/layout/PluginWorkspaceSidebar.vue";
-import { usePluginCatalog, pluginPages } from "@/composables/usePluginCatalog";
-import PluginNotifications from '@/components/plugins/PluginNotifications.vue'
 import NavigationSettingsModal from '@/components/layout/NavigationSettingsModal.vue'
 import { useNavigationStore } from '@/stores/navigation'
 import { ensureRemoteBrowserRelay, stopRemoteBrowserRelay } from '@/composables/useRemoteBrowserRelay'
@@ -33,7 +30,6 @@ import { useSessionSearch } from "@/composables/useSessionSearch";
 import { watchServerTtsSettingsHydration } from "@/composables/useTtsSettingsHydration";
 import { useAppStore } from "@/stores/hermes/app";
 import { useProfilesStore } from "@/stores/hermes/profiles";
-import { usePersonPresenceStore } from '@/stores/hermes/person-presence';
 import { isStoredSuperAdmin } from "@/api/client";
 import AuthEventListener from "@/components/auth/AuthEventListener.vue";
 import { desktopBridge } from "@/utils/desktop-bridge";
@@ -83,9 +79,6 @@ const ProviderConfigurationPrompt = defineAsyncComponent(
     (await import("@/components/hermes/models/ProviderConfigurationPrompt.vue"))
       .default,
 );
-const WebPet = defineAsyncComponent(
-  async () => (await import("@/components/hermes/pets/WebPet.vue")).default,
-);
 const GlobalPendingActions = defineAsyncComponent(
   async () =>
     (await import("@/components/layout/GlobalPendingActions.vue")).default,
@@ -93,9 +86,6 @@ const GlobalPendingActions = defineAsyncComponent(
 const RuntimeRestartPrompt = defineAsyncComponent(
   async () =>
     (await import("@/components/layout/RuntimeRestartPrompt.vue")).default,
-);
-const ComputerUsePermissionPrompt = defineAsyncComponent(
-  async () => (await import('@/components/ekko/ComputerUsePermissionPrompt.vue')).default,
 );
 const StudioAnnouncementPrompt = defineAsyncComponent(
   async () => (await import('@/components/layout/StudioAnnouncementPrompt.vue')).default,
@@ -116,16 +106,6 @@ const navigation = useNavigationStore();
 const profilesStore = useProfilesStore();
 watch(() => profilesStore.activeProfileName, async () => { await stopRemoteBrowserRelay(); await ensureRemoteBrowserRelay() });
 const route = useRoute();
-const isPluginPage = computed(() => ['studio.pluginPage', 'studio.pluginSettings', 'studio.pluginAgentSettings'].includes(String(route.name)));
-const { snapshot: pluginSnapshot, profile: pluginProfile } = usePluginCatalog(computed(() => ['studio.pluginPage', 'studio.pluginAgentSettings'].includes(String(route.name))));
-const workspacePlugin = computed(() => {
-  if (!['studio.pluginPage', 'studio.pluginAgentSettings'].includes(String(route.name))) return undefined;
-  const plugin = pluginSnapshot.value.plugins.find(plugin => plugin.manifest.id === route.params.pluginId && plugin.status === 'active');
-  const views = plugin ? pluginPages(plugin).filter(view => route.name === 'studio.pluginAgentSettings' ? view.slot === 'agent-settings' : ['page', 'workspace'].includes(view.slot)) : [];
-  const view = route.params.viewId ? views.find(view => view.id === route.params.viewId) : views[0];
-  return view && ['workspace', 'agent-settings'].includes(view.slot) ? plugin : undefined;
-});
-const usesPluginSidebar = computed(() => Boolean(workspacePlugin.value));
 const { sessionSearchOpen } = useSessionSearch();
 
 const themeOverrides = computed(() =>
@@ -143,10 +123,6 @@ const isStandaloneChatPage = computed(
   () => route.meta?.standaloneChat === true,
 );
 const isInviteOnlyPage = computed(() => route.meta?.inviteOnly === true);
-const personPresence = usePersonPresenceStore();
-watch(() => !isLoginPage.value && !isInviteOnlyPage.value && route.name !== 'desktop.pet', enabled => {
-  if (enabled) personPresence.start(); else personPresence.stop();
-}, { immediate: true });
 const wideViewportQuery = window.matchMedia('(min-width: 769px)');
 const isWideViewport = ref(wideViewportQuery.matches);
 const viewportWidth = ref(window.innerWidth);
@@ -157,7 +133,7 @@ function handleViewportResize() {
   viewportWidth.value = window.innerWidth;
 }
 const hasNavigationRail = computed(() =>
-  !isLoginPage.value && !isStandaloneChatPage.value && route.name !== 'desktop.pet',
+  !isLoginPage.value && !isStandaloneChatPage.value && true,
 );
 const showNavigationRail = computed(() => isWideViewport.value && hasNavigationRail.value);
 provide(navigationRailKey, hasNavigationRail);
@@ -168,7 +144,7 @@ provide(mobileNavigationKey, {
   target: computed(() => !isWideViewport.value && hasNavigationRail.value ? mobileSidebarHost.value : null),
 });
 const hasMobileContextSidebar = computed(() =>
-  usesPluginSidebar.value || !['studio.plugins', 'studio.pluginPage', 'studio.pluginAgentSettings', 'hermes.connections', 'hermes.agentManager', 'hermes.models', 'hermes.usage', 'hermes.apiRelay'].includes(String(route.name)),
+  false || !['studio.plugins', 'studio.pluginPage', 'studio.pluginAgentSettings', 'hermes.connections', 'hermes.agentManager', 'hermes.models', 'hermes.usage', 'hermes.apiRelay'].includes(String(route.name)),
 );
 watch([hasNavigationRail, isWideViewport], () => { mobileNavigationOpen.value = false; });
 watch(sessionSearchOpen, (open) => { if (open) mobileNavigationOpen.value = false; });
@@ -218,10 +194,10 @@ const showAppSidebar = computed(
     !usesPageSidebar.value &&
     !usesHermesConfigSidebar.value &&
     !usesEkkoConfigSidebar.value &&
-    !usesCodingAgentConfigSidebar.value && !usesPluginSidebar.value,
+    !usesCodingAgentConfigSidebar.value && !false,
 );
 const usesShellSidebar = computed(() =>
-  showAppSidebar.value || usesHermesConfigSidebar.value || usesEkkoConfigSidebar.value || usesCodingAgentConfigSidebar.value || usesPluginSidebar.value,
+  showAppSidebar.value || usesHermesConfigSidebar.value || usesCodingAgentConfigSidebar.value,
 );
 const showMobileMenuButton = computed(
   () =>
@@ -259,18 +235,10 @@ const desktopTitleBarLeft = computed(() => {
     return appStore.sidebarCollapsed ? 64 : sidebarLayoutWidth.value;
   if (usesEkkoConfigSidebar.value)
     return appStore.sidebarCollapsed ? 64 : sidebarLayoutWidth.value;
-  if (usesCodingAgentConfigSidebar.value || usesPluginSidebar.value)
+  if (usesCodingAgentConfigSidebar.value || false)
     return appStore.sidebarCollapsed ? 64 : sidebarLayoutWidth.value;
   return appStore.pageSidebarExpanded ? sidebarLayoutWidth.value : 10;
 });
-const isDesktopPetRoute = computed(() => route.name === "desktop.pet");
-const showWebPet = computed(
-  () =>
-    !isLoginPage.value &&
-    !isStandaloneChatPage.value &&
-    !isDesktopShell.value &&
-    !isDesktopPetRoute.value,
-);
 const desktopPlatformClass = computed(() =>
   desktopPlatform.value ? `desktop-platform-${desktopPlatform.value}` : "",
 );
@@ -320,7 +288,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  personPresence.stop();
   window.removeEventListener('resize', handleViewportResize);
   wideViewportQuery.removeEventListener('change', handleWideViewportChange);
   stopWindowStateListener?.();
@@ -339,14 +306,11 @@ useKeyboard();
     :rtl="naiveRtl"
   >
     <NMessageProvider>
-      <PluginNotifications />
       <NavigationSettingsModal v-model:show="navigation.settingsOpen" />
       <AuthEventListener />
       <NDialogProvider>
         <NNotificationProvider>
-          <router-view v-if="isDesktopPetRoute" />
           <div
-            v-else
             class="app-shell"
             :style="{ '--studio-sidebar-width': `${sidebarLayoutWidth}px` }"
             :class="[
@@ -407,12 +371,10 @@ useKeyboard();
                 class="app-layout"
                 :class="{
                   'app-layout--shell-sidebar': usesShellSidebar,
-                  'app-layout--plugin': isPluginPage,
                   'no-sidebar': isLoginPage || !showAppSidebar,
                   'has-hermes-config-sidebar': usesHermesConfigSidebar,
                   'has-ekko-config-sidebar': usesEkkoConfigSidebar,
                   'has-coding-agent-config-sidebar': usesCodingAgentConfigSidebar,
-                  'has-plugin-config-sidebar': usesPluginSidebar,
                 }"
               >
                 <button
@@ -437,7 +399,6 @@ useKeyboard();
                 <CodingAgentConfigSidebar
                   v-if="!isLoginPage && usesCodingAgentConfigSidebar"
                 />
-                <PluginWorkspaceSidebar v-if="workspacePlugin" :plugin="workspacePlugin" :profile="pluginProfile" :agent-settings="route.name === 'studio.pluginAgentSettings'" />
                 <main
                   class="app-main"
                   :class="{
@@ -449,29 +410,25 @@ useKeyboard();
               </div>
             </div>
           </div>
-          <WebPet v-if="showWebPet" />
           <SessionSearchModal
             v-if="
-              !isDesktopPetRoute && !isStandaloneChatPage && sessionSearchOpen
+              !isStandaloneChatPage && sessionSearchOpen
             "
           />
           <DefaultCredentialPrompt
-            v-if="!isDesktopPetRoute && !isStandaloneChatPage"
+            v-if="!isStandaloneChatPage"
           />
           <ProviderConfigurationPrompt
-            v-if="!isDesktopPetRoute && !isStandaloneChatPage"
+            v-if="!isStandaloneChatPage"
           />
           <GlobalPendingActions
-            v-if="!isLoginPage && !isDesktopPetRoute && !isStandaloneChatPage"
+            v-if="!isLoginPage && !isStandaloneChatPage"
           />
           <RuntimeRestartPrompt
-            v-if="!isLoginPage && !isDesktopPetRoute && !isStandaloneChatPage && isStoredSuperAdmin()"
-          />
-          <ComputerUsePermissionPrompt
-            v-if="!isLoginPage && !isInviteOnlyPage && !isDesktopPetRoute && desktopBridge()?.computerUsePermissions?.claimReminder"
+            v-if="!isLoginPage && !isStandaloneChatPage && isStoredSuperAdmin()"
           />
           <StudioAnnouncementPrompt
-            v-if="!isLoginPage && !isInviteOnlyPage && !isDesktopPetRoute && !isStandaloneChatPage"
+            v-if="!isLoginPage && !isInviteOnlyPage && !isStandaloneChatPage"
           />
         </NNotificationProvider>
       </NDialogProvider>

@@ -8,11 +8,6 @@ const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/home', name: 'studio.start', component: { render: () => null } },
-    { path: '/studio/plugins', name: 'studio.plugins', component: () => import('@/views/StudioPluginsView.vue') },
-    { path: '/studio/plugin-settings/:pluginId/:viewId', name: 'studio.pluginSettings', component: () => import('@/views/PluginPageView.vue') },
-    { path: '/studio/plugin-agent-settings/:pluginId/:viewId?', name: 'studio.pluginAgentSettings', component: () => import('@/views/PluginPageView.vue') },
-    { path: '/studio/plugins/:pluginId/:viewId?', name: 'studio.pluginPage', component: () => import('@/views/PluginPageView.vue') },
-    { path: '/person', name: 'hermes.person', component: () => import('@/views/hermes/PersonView.vue') },
     {
       path: '/hermes/tasks',
       name: 'hermes.tasks',
@@ -22,28 +17,10 @@ const router = createRouter({
       } }),
     },
     {
-      path: '/desktop-pet',
-      name: 'desktop.pet',
-      component: () => import('@/views/hermes/DesktopPetView.vue'),
-      meta: { public: true },
-    },
-    {
       path: '/',
       name: 'login',
       component: () => import('@/views/LoginView.vue'),
       meta: { public: true },
-    },
-    {
-      path: '/share/group-chat/:inviteCode?',
-      name: 'share.groupChat',
-      component: () => import('@/views/hermes/SharedGroupChatView.vue'),
-      meta: { public: true, standaloneChat: true, inviteOnly: true },
-    },
-    {
-      path: '/group-chat-link',
-      name: 'groupChat.link',
-      component: () => import('@/views/hermes/GroupChatLinkView.vue'),
-      meta: { standaloneChat: true },
     },
     {
       path: '/hermes/chat',
@@ -92,11 +69,6 @@ const router = createRouter({
       name: 'hermes.kanban',
       component: () => import('@/views/hermes/KanbanView.vue'),
       meta: { hermesConfig: true },
-    },
-    {
-      path: '/hermes/workflow',
-      name: 'hermes.workflow',
-      component: () => import('@/views/hermes/WorkflowView.vue'),
     },
     {
       path: '/hermes/models',
@@ -154,11 +126,6 @@ const router = createRouter({
       meta: { hermesConfig: true },
     },
     {
-      path: '/hermes/petdex',
-      name: 'hermes.petdex',
-      component: () => import('@/views/hermes/PetdexView.vue'),
-    },
-    {
       path: '/hermes/memory',
       name: 'hermes.memory',
       component: () => import('@/views/hermes/MemoryView.vue'),
@@ -211,62 +178,8 @@ const router = createRouter({
       meta: { requiresSuperAdmin: true },
     },
     {
-      path: '/studio/agents/:agentId/:section(skills|mcp|settings|plugins|presets)',
-      name: 'codingAgent.config',
-      component: () => import('@/views/hermes/CodingAgentConfigView.vue'),
-      meta: { codingAgentConfig: true, requiresSuperAdmin: true },
-    },
-    {
-      path: '/ekko/memory',
-      name: 'ekko.memory',
-      component: () => import('@/views/ekko/MemoryView.vue'),
-      meta: { ekkoConfig: true, requiresSuperAdmin: true },
-    },
-    {
-      path: '/ekko/skills',
-      name: 'ekko.skills',
-      component: () => import('@/views/ekko/SkillsView.vue'),
-      meta: { ekkoConfig: true, requiresSuperAdmin: true },
-    },
-    {
-      path: '/ekko/mcp',
-      name: 'ekko.mcp',
-      component: () => import('@/views/ekko/McpView.vue'),
-      meta: { ekkoConfig: true, requiresSuperAdmin: true },
-    },
-    {
-      path: '/ekko/settings',
-      name: 'ekko.settings',
-      component: () => import('@/views/ekko/SettingsView.vue'),
-      meta: { ekkoConfig: true, requiresSuperAdmin: true },
-    },
-    {
       path: '/hermes/agents',
       redirect: { name: 'hermes.agentManager' },
-    },
-    {
-      path: '/hermes/group-chat',
-      name: 'hermes.groupChat',
-      component: () => import('@/views/hermes/GroupChatView.vue'),
-    },
-    {
-      path: '/hermes/group-chat/room/:roomId',
-      name: 'hermes.groupChatRoom',
-      component: () => import('@/views/hermes/GroupChatView.vue'),
-    },
-    {
-      path: '/hermes/history/group-chat/:roomId',
-      redirect: to => ({
-        name: 'hermes.groupChatRoom',
-        params: { roomId: to.params.roomId },
-      }),
-    },
-    {
-      path: '/hermes/group-chat/history/:roomId',
-      redirect: to => ({
-        name: 'hermes.groupChatRoom',
-        params: { roomId: to.params.roomId },
-      }),
     },
     {
       path: '/hermes/files',
@@ -279,7 +192,7 @@ const router = createRouter({
     },
     {
       path: '/hermes/version-preview',
-      redirect: { name: 'studio.plugins' },
+      redirect: { name: 'hermes.settings' },
     },
     {
       path: '/hermes/mcp',
@@ -332,11 +245,6 @@ router.beforeEach(async (to, _from, next) => {
     return
   }
   await ensureDesktopAuth()
-
-  if (to.name === 'codingAgent.config' && ['plugins', 'presets'].includes(String(to.params.section)) && to.params.agentId !== 'dsh') {
-    next({ name: 'codingAgent.config', params: { ...to.params, section: 'settings' }, replace: true })
-    return
-  }
 
   // Public pages don't need auth
   if (to.meta.public) {

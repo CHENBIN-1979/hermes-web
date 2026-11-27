@@ -3,41 +3,32 @@ import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { NTooltip } from 'naive-ui'
-import { isStoredSuperAdmin } from '@/api/client'
 import RouteLinkItem from '@/components/common/RouteLinkItem.vue'
 import PageSidebarFooter from './PageSidebarFooter.vue'
 import NavigationEntryIcon from './NavigationEntryIcon.vue'
 import { useMobileNavigation } from '@/composables/usePageSidebar'
-import { pluginPages, pluginNavigation, usePluginCatalog } from '@/composables/usePluginCatalog'
 import { navigationCatalog, selectedNavigationEntries, type NavigationEntry } from '@/utils/navigation-entries'
 import { useNavigationStore } from '@/stores/navigation'
 
 const route = useRoute(), { t } = useI18n()
-const { snapshot } = usePluginCatalog()
 const navigation = useNavigationStore()
 onMounted(() => { void navigation.load() })
-const catalog = computed(() => navigationCatalog(snapshot.value.plugins, isStoredSuperAdmin()))
+const catalog = computed(() => navigationCatalog())
 const entries = computed(() => selectedNavigationEntries(catalog.value, navigation.items))
 const title = (entry: NavigationEntry) => entry.label ? t(entry.label) : entry.title || entry.id
 const activeKey = computed(() => {
   const name = String(route.name || '')
-  if (route.meta.hermesConfig || route.meta.ekkoConfig || route.meta.codingAgentConfig || route.name === 'studio.pluginAgentSettings') return 'agents'
+  if (route.meta.hermesConfig || route.meta.codingAgentConfig) return 'agents'
   if (['hermes.chat', 'hermes.session', 'hermes.globalAgent', 'hermes.globalAgentSession'].includes(name)) return 'chat'
-  if (name.startsWith('hermes.groupChat')) return 'group'
   if (name.startsWith('hermes.history')) return 'history'
-  return catalog.value.find(entry => !entry.plugin && typeof entry.to === 'object' && 'name' in entry.to && entry.to.name === name)?.id || 'settings'
+  return catalog.value.find(entry => typeof entry.to === 'object' && 'name' in entry.to && entry.to.name === name)?.id || 'settings'
 })
 function active(entry: NavigationEntry) {
-  if (!entry.plugin) return activeKey.value === entry.id
-  if (route.params.pluginId !== entry.plugin.manifest.id) return false
-  const current = pluginPages(entry.plugin).find(view => view.id === (route.params.viewId || pluginNavigation(entry.plugin!)[0]?.id))
-  const selectedView = pluginPages(entry.plugin).find(view => view.id === entry.viewId)
-  const workspaceEntries = pluginNavigation(entry.plugin).filter(view => view.slot === 'workspace')
-  return current?.slot === 'workspace' && workspaceEntries.length === 1 ? selectedView?.slot === 'workspace' : current?.id === entry.viewId
+  return activeKey.value === entry.id
 }
 const mobileNavigation = useMobileNavigation()
 function handleNavigate(entry: NavigationEntry) {
-  if (mobileNavigation && (entry.plugin || ['studioPlugins', 'connections', 'agents', 'models', 'usage', 'apiRelay'].includes(entry.id))) mobileNavigation.open.value = false
+  if (mobileNavigation && ['connections', 'agents', 'models', 'usage', 'apiRelay'].includes(entry.id)) mobileNavigation.open.value = false
 }
 </script>
 
@@ -47,7 +38,7 @@ function handleNavigate(entry: NavigationEntry) {
     <nav class="studio-navigation-rail__nav">
       <NTooltip v-for="entry in entries" :key="entry.id" placement="right" trigger="hover">
         <template #trigger>
-          <RouteLinkItem class="studio-navigation-rail__item" :class="{ 'studio-navigation-rail__plugin': entry.plugin }" :data-navigation-id="entry.id" :to="entry.to" :active="active(entry)" :aria-label="title(entry)" @click="handleNavigate(entry)">
+          <RouteLinkItem class="studio-navigation-rail__item" :class="{ }" :data-navigation-id="entry.id" :to="entry.to" :active="active(entry)" :aria-label="title(entry)" @click="handleNavigate(entry)">
             <NavigationEntryIcon :entry="entry" />
           </RouteLinkItem>
         </template>

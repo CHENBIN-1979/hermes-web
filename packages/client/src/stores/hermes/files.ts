@@ -14,16 +14,6 @@ import {
 } from '@/api/studio/sessions'
 import type { FileEntry, FileListResult } from '@/api/studio/files'
 import {
-  copyGroupWorkspaceFile,
-  deleteGroupWorkspaceFile,
-  fetchGroupWorkspaceFileText,
-  listGroupWorkspaceFiles,
-  mkdirGroupWorkspaceFile,
-  readGroupWorkspaceFile,
-  renameGroupWorkspaceFile,
-  writeGroupWorkspaceFile,
-} from '@/api/studio/group-chat'
-import {
   getFilePreviewKind,
   getTextPreviewLanguage,
   type FilePreviewKind,
@@ -137,8 +127,6 @@ export const useFilesStore = defineStore('files', () => {
 
   async function listEntries(path = currentPath.value): Promise<FileListResult> {
     const workspaceSessionId = currentWorkspaceSessionId.value
-    const workspaceRoomId = currentWorkspaceRoomId.value
-    if (workspaceRoomId) return listGroupWorkspaceFiles(workspaceRoomId, path)
     if (workspaceSessionId) return listSessionWorkspaceFiles(workspaceSessionId, path)
     return filesApi.listFiles(path, currentProfile.value)
   }
@@ -201,7 +189,6 @@ export const useFilesStore = defineStore('files', () => {
 
   async function openEditor(filePath: string, options: { profile?: string | null } = {}) {
     if (options.profile === undefined && currentWorkspaceRoomId.value) {
-      await openGroupWorkspaceEditor(currentWorkspaceRoomId.value, filePath)
       return
     }
     if (options.profile === undefined && currentWorkspaceSessionId.value) {
@@ -237,34 +224,13 @@ export const useFilesStore = defineStore('files', () => {
     }
   }
 
-  async function openGroupWorkspaceEditor(roomId: string, filePath: string) {
-    const request = ++editorRequestSeq
-    closePreview()
-    const result = await readGroupWorkspaceFile(roomId, filePath)
-    if (request !== editorRequestSeq) return
-    editingFile.value = {
-      path: result.path,
-      content: result.content,
-      originalContent: result.content,
-      language: getLanguageFromPath(result.path),
-      workspaceRoomId: roomId,
-      workspaceRelativePath: result.path,
-    }
-  }
-
   let pendingSave: Promise<void> | undefined
   async function saveEditor() {
     const file = editingFile.value
     if (!file) return
     const content = file.content
     const write = async () => {
-      if (file.workspaceRoomId && file.workspaceRelativePath) {
-        await writeGroupWorkspaceFile(
-          file.workspaceRoomId,
-          file.workspaceRelativePath,
-          content,
-        )
-      } else if (file.workspaceSessionId && file.workspaceRelativePath) {
+      if (file.workspaceSessionId && file.workspaceRelativePath) {
         await writeSessionWorkspaceFile(
           file.workspaceSessionId,
           file.workspaceRelativePath,
@@ -302,18 +268,14 @@ export const useFilesStore = defineStore('files', () => {
       type,
     }
     if (type === 'markdown') {
-      const result = currentWorkspaceRoomId.value
-        ? await readGroupWorkspaceFile(currentWorkspaceRoomId.value, entry.path)
-        : currentWorkspaceSessionId.value
-          ? await readSessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path)
-          : await filesApi.readFile(entry.path, profile)
+      const result = currentWorkspaceSessionId.value
+        ? await readSessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path)
+        : await filesApi.readFile(entry.path, profile)
       previewFile.value = { ...common, content: result.content }
     } else if (type === 'text') {
-      const result = currentWorkspaceRoomId.value
-        ? await readGroupWorkspaceFile(currentWorkspaceRoomId.value, entry.path)
-        : currentWorkspaceSessionId.value
-          ? await readSessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path)
-          : await filesApi.readFile(entry.path, profile)
+      const result = currentWorkspaceSessionId.value
+        ? await readSessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path)
+        : await filesApi.readFile(entry.path, profile)
       previewFile.value = {
         ...common,
         content: result.content,
@@ -361,39 +323,6 @@ export const useFilesStore = defineStore('files', () => {
     commitPreview(requestSeq, common)
   }
 
-  async function openGroupWorkspacePreview(
-    roomId: string,
-    filePath: string,
-    fileName = filePath.split('/').pop() || filePath,
-    size = -1,
-    location?: FilePreviewLocation,
-  ) {
-    const type = getFilePreviewKind(fileName || filePath)
-    if (!type) return
-    const requestSeq = beginPreviewRequest()
-    const common = {
-      path: filePath,
-      name: fileName,
-      size,
-      profile: null,
-      workspaceSessionId: null,
-      workspaceRoomId: roomId,
-      type,
-      ...(location ? {
-        startLine: location.startLine,
-        endLine: location.endLine ?? location.startLine,
-      } : {}),
-    }
-    if (type === 'markdown' || type === 'text') {
-      const result = await fetchGroupWorkspaceFileText(roomId, filePath)
-      commitPreview(requestSeq, type === 'markdown'
-        ? { ...common, size: result.size, content: result.content }
-        : { ...common, size: result.size, content: result.content, language: getLanguageFromPath(filePath) })
-      return
-    }
-    commitPreview(requestSeq, common)
-  }
-
   async function openRemotePreview(
     sourceUrl: string,
     fileName: string,
@@ -432,23 +361,23 @@ export const useFilesStore = defineStore('files', () => {
 
   async function createDir(name: string, targetPath = currentPath.value) {
     const path = targetPath ? `${targetPath}/${name}` : name
-    if (currentWorkspaceRoomId.value) await mkdirGroupWorkspaceFile(currentWorkspaceRoomId.value, path)
-    else if (currentWorkspaceSessionId.value) await mkdirSessionWorkspaceFile(currentWorkspaceSessionId.value, path)
+
+    if (currentWorkspaceSessionId.value) await mkdirSessionWorkspaceFile(currentWorkspaceSessionId.value, path)
     else await filesApi.mkDir(path, currentProfile.value)
     await fetchEntries(undefined)
   }
 
   async function createFile(name: string) {
     const path = currentPath.value ? `${currentPath.value}/${name}` : name
-    if (currentWorkspaceRoomId.value) await writeGroupWorkspaceFile(currentWorkspaceRoomId.value, path, '', true)
-    else if (currentWorkspaceSessionId.value) await writeSessionWorkspaceFile(currentWorkspaceSessionId.value, path, '', true)
+
+    if (currentWorkspaceSessionId.value) await writeSessionWorkspaceFile(currentWorkspaceSessionId.value, path, '', true)
     else await filesApi.writeFile(path, '', currentProfile.value, true)
     await fetchEntries(undefined)
   }
 
   async function deleteEntry(entry: FileEntry) {
-    if (currentWorkspaceRoomId.value) await deleteGroupWorkspaceFile(currentWorkspaceRoomId.value, entry.path, entry.isDir)
-    else if (currentWorkspaceSessionId.value) await deleteSessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path, entry.isDir)
+
+    if (currentWorkspaceSessionId.value) await deleteSessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path, entry.isDir)
     else await filesApi.deleteFile(entry.path, entry.isDir, currentProfile.value)
     if (previewFile.value && isAffected(previewFile.value.path, entry.path, entry.isDir)) {
       previewFile.value = null
@@ -462,8 +391,8 @@ export const useFilesStore = defineStore('files', () => {
   async function renameEntry(entry: FileEntry, newName: string) {
     const parentPath = entry.path.includes('/') ? entry.path.slice(0, entry.path.lastIndexOf('/')) : ''
     const newPath = parentPath ? `${parentPath}/${newName}` : newName
-    if (currentWorkspaceRoomId.value) await renameGroupWorkspaceFile(currentWorkspaceRoomId.value, entry.path, newPath)
-    else if (currentWorkspaceSessionId.value) await renameSessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path, newPath)
+
+    if (currentWorkspaceSessionId.value) await renameSessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path, newPath)
     else await filesApi.renameFile(entry.path, newPath, currentProfile.value)
     if (previewFile.value && isAffected(previewFile.value.path, entry.path, entry.isDir)) {
       previewFile.value = null
@@ -475,8 +404,8 @@ export const useFilesStore = defineStore('files', () => {
   }
 
   async function copyEntry(entry: FileEntry, destPath: string) {
-    if (currentWorkspaceRoomId.value) await copyGroupWorkspaceFile(currentWorkspaceRoomId.value, entry.path, destPath)
-    else if (currentWorkspaceSessionId.value) await copySessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path, destPath)
+
+    if (currentWorkspaceSessionId.value) await copySessionWorkspaceFile(currentWorkspaceSessionId.value, entry.path, destPath)
     else await filesApi.copyFile(entry.path, destPath, currentProfile.value)
     await fetchEntries(undefined)
   }
@@ -490,8 +419,7 @@ export const useFilesStore = defineStore('files', () => {
     for (const file of files) {
       const path = currentPath.value ? `${currentPath.value}/${file.name}` : file.name
       const content = await file.text()
-      if (currentWorkspaceRoomId.value) await writeGroupWorkspaceFile(currentWorkspaceRoomId.value, path, content)
-      else await writeSessionWorkspaceFile(currentWorkspaceSessionId.value!, path, content)
+      await writeSessionWorkspaceFile(currentWorkspaceSessionId.value!, path, content)
     }
     await fetchEntries(undefined)
   }
@@ -515,8 +443,8 @@ export const useFilesStore = defineStore('files', () => {
     editingFile, previewFile,
     pathSegments, sortedEntries, hasUnsavedChanges,
     fetchEntries, listEntries, fetchDirectory, navigateTo, navigateUp, selectDirectory,
-    openEditor, openSessionWorkspaceEditor, openGroupWorkspaceEditor, saveEditor, closeEditor,
-    openPreview, openSessionWorkspacePreview, openGroupWorkspacePreview, openRemotePreview, closePreview,
+    openEditor, openSessionWorkspaceEditor, saveEditor, closeEditor,
+    openPreview, openSessionWorkspacePreview, openRemotePreview, closePreview,
     createDir, createFile, deleteEntry, renameEntry, copyEntry,
     uploadFiles, setSort,
   }

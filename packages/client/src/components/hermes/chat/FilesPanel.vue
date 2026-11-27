@@ -11,7 +11,6 @@ import FileUploadModal from '@/components/hermes/files/FileUploadModal.vue'
 import FileRenameModal from '@/components/hermes/files/FileRenameModal.vue'
 import type { FileEntry } from '@/api/studio/files'
 import { fetchSessionWorkspaceAttachmentBlob } from '@/api/studio/sessions'
-import { fetchGroupWorkspaceAttachmentBlob } from '@/api/studio/group-chat'
 
 const FileEditor = defineAsyncComponent(async () => (await import('@/components/hermes/files/FileEditor.vue')).default)
 const FilePreview = defineAsyncComponent(async () => (await import('@/components/hermes/files/FilePreview.vue')).default)
@@ -134,9 +133,7 @@ async function handleAttach(entry: FileEntry) {
   try {
     const blob = props.workspaceSessionId
       ? await fetchSessionWorkspaceAttachmentBlob(props.workspaceSessionId, entry.path)
-      : props.workspaceRoomId
-        ? await fetchGroupWorkspaceAttachmentBlob(props.workspaceRoomId, entry.path)
-        : null
+      : null
     if (!blob || disposed || sessionId !== props.workspaceSessionId || roomId !== props.workspaceRoomId) return
     emit('attach', new File([blob], entry.name, {
       type: blob.type || 'application/octet-stream',

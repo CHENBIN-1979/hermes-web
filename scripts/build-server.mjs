@@ -71,14 +71,7 @@ cpSync(
   { recursive: true },
 )
 
-const ekkoSkillsOutDir = resolve(rootDir, 'dist/ekko-skills')
-rmSync(ekkoSkillsOutDir, { recursive: true, force: true })
-cpSync(
-  resolve(rootDir, 'packages/ekko-agent/skills'),
-  ekkoSkillsOutDir,
-  { recursive: true },
-)
-
+// hermes-web v0.2: ekko-agent removed — no dist/ekko-skills copy step.
 // hermes-web v0.2: MCU firmware removed (packages/mcu deleted) — no ESP32-C3 copy step.
 
 // Ship the SDK with the CLI so independent projects do not need this checkout.

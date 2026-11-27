@@ -4,23 +4,18 @@ import { NButton, NInput, useMessage, useNotification, type NotificationReactive
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useChatStore, type PendingApproval, type PendingClarify } from '@/stores/hermes/chat'
-import { useGroupChatStore, type GroupPendingApproval, type GroupPendingClarify } from '@/stores/hermes/group-chat'
 import PendingInteractionCountdown from '@/components/hermes/chat/PendingInteractionCountdown.vue'
 import { useProfilesStore } from '@/stores/hermes/profiles'
 import { useSettingsStore } from '@/stores/hermes/settings'
 import { connectChatRun, getChatRunSocket } from '@/api/studio/chat'
 import { observeAccountPending, type PendingInboxEvent } from '@/api/studio/pending-inbox'
-import type { PendingWorkflowApprovals } from '../../../../shared/pending-interactions'
 import { copyToClipboard } from '@/utils/clipboard'
 import { playCompletionSound } from '@/utils/completion-sound'
 import { showSystemNotification } from '@/utils/completion-notification'
-import { workflowApprovalKey } from '@/utils/workflow-approval-key'
 import { PERSON_AVATAR } from '@/utils/chat-agent-avatar'
 import { PENDING_INTERACTION_EXPIRED_EVENT } from '@/utils/pending-interaction'
-import { approveWorkflowNode } from '@/api/studio/workflows'
 
 const chatStore = useChatStore()
-const groupChatStore = useGroupChatStore()
 const profilesStore = useProfilesStore()
 const settingsStore = useSettingsStore()
 const notification = useNotification()
@@ -36,8 +31,6 @@ const pendingNotificationKeys = new Set<string>()
 const clarifyDrafts = reactive<Record<string, string>>({})
 const submitting = reactive<Record<string, boolean>>({})
 const copiedCommandKey = ref<string | null>(null)
-const workflowStatuses = reactive(new Map<string, PendingWorkflowApprovals>())
-const visibleWorkflowApprovalKeys = reactive(new Set<string>())
 let pendingBaselineEstablished = false
 let approvalSoundArmed = false
 let settingsLoadGeneration = 0
@@ -74,18 +67,10 @@ function loadApprovalSoundSetting() {
   })
 }
 
-function applyWorkflowStatus(status: PendingWorkflowApprovals) {
-  if (status.runId && status.pendingApprovals.length) workflowStatuses.set(status.workflowId, status)
-  else workflowStatuses.delete(status.workflowId)
-}
-
 type ApprovalChoice = PendingApproval['choices'][number]
 type GlobalPendingAction =
   | { key: string; profile: string; kind: 'chat-approval'; title: string; pending: PendingApproval }
   | { key: string; profile: string; kind: 'chat-clarify'; title: string; pending: PendingClarify }
-  | { key: string; profile: string; kind: 'group-approval'; title: string; pending: GroupPendingApproval }
-  | { key: string; profile: string; kind: 'group-clarify'; title: string; pending: GroupPendingClarify }
-  | { key: string; profile: string; kind: 'workflow-approval'; title: string; workflowId: string; runId: string; nodeId: string; executionId?: string }
 
 function normalizePendingSourceTitle(title: string): string {
   return title.replace(/^(?:\s*branch:\s*)+/i, 'branch: ').trim()
@@ -99,18 +84,6 @@ function chatSource(pending: PendingApproval | PendingClarify) {
   }
 }
 
-function roomTitle(roomId: string): string {
-  return groupChatStore.rooms.find(room => room.id === roomId)?.name || roomId
-}
-
-function handleVisibleWorkflowApproval(event: Event) {
-  const detail = (event as CustomEvent<{ key?: string; visible?: boolean }>).detail
-  const key = detail?.key
-  if (!key) return
-  if (detail.visible === false) visibleWorkflowApprovalKeys.delete(key)
-  else visibleWorkflowApprovalKeys.add(key)
-}
-
 function pendingSoundActionKeys(): string[] {
   const keys: string[] = []
   for (const pending of chatStore.pendingApprovals.values()) {
@@ -119,28 +92,14 @@ function pendingSoundActionKeys(): string[] {
   for (const pending of chatStore.pendingClarifies.values()) {
     keys.push(`chat-clarify:${pending.sessionId}:${pending.clarifyId}`)
   }
-  for (const pending of groupChatStore.pendingApprovals.values()) {
-    keys.push(`group-approval:${pending.roomId}:${pending.approvalId}`)
-  }
-  for (const pending of groupChatStore.pendingClarifies.values()) {
-    keys.push(`group-clarify:${pending.roomId}:${pending.clarifyId}`)
-  }
-  for (const status of workflowStatuses.values()) {
-    if (!status.runId) continue
-    for (const { nodeId, executionId } of status.pendingApprovals || []) {
-      keys.push(workflowApprovalKey(status.workflowId, status.runId, nodeId, executionId))
-    }
-  }
   return keys
 }
 
 function pendingActions(suppressVisibleSources = true): GlobalPendingAction[] {
   const actions: GlobalPendingAction[] = []
-  const activeProfile = profilesStore.activeProfileName || 'default'
-  const visibleChatSessionId = suppressVisibleSources && ['hermes.person', 'hermes.chat', 'hermes.session', 'hermes.globalAgent', 'hermes.globalAgentSession'].includes(String(route.name || ''))
+  const visibleChatSessionId = suppressVisibleSources && ['hermes.chat', 'hermes.session', 'hermes.globalAgent', 'hermes.globalAgentSession'].includes(String(route.name || ''))
     ? chatStore.activeSessionId
     : null
-  const visibleGroupRoomId = suppressVisibleSources && route.name === 'hermes.groupChatRoom' ? groupChatStore.currentRoomId : null
   for (const pending of chatStore.pendingApprovals.values()) {
     if (pending.sessionId === visibleChatSessionId) continue
     actions.push({ key: `chat-approval:${pending.sessionId}:${pending.approvalId}`, ...chatSource(pending), kind: 'chat-approval', pending })
@@ -149,35 +108,10 @@ function pendingActions(suppressVisibleSources = true): GlobalPendingAction[] {
     if (pending.sessionId === visibleChatSessionId) continue
     actions.push({ key: `chat-clarify:${pending.sessionId}:${pending.clarifyId}`, ...chatSource(pending), kind: 'chat-clarify', pending })
   }
-  for (const pending of groupChatStore.pendingApprovals.values()) {
-    if (pending.roomId === visibleGroupRoomId) continue
-    actions.push({ key: `group-approval:${pending.roomId}:${pending.approvalId}`, profile: activeProfile, kind: 'group-approval', title: roomTitle(pending.roomId), pending })
-  }
-  for (const pending of groupChatStore.pendingClarifies.values()) {
-    if (pending.roomId === visibleGroupRoomId) continue
-    actions.push({ key: `group-clarify:${pending.roomId}:${pending.clarifyId}`, profile: activeProfile, kind: 'group-clarify', title: roomTitle(pending.roomId), pending })
-  }
-  for (const status of workflowStatuses.values()) {
-    if (!status.runId) continue
-    for (const { nodeId, executionId } of status.pendingApprovals || []) {
-      const key = workflowApprovalKey(status.workflowId, status.runId, nodeId, executionId)
-      if (visibleWorkflowApprovalKeys.has(key)) continue
-      actions.push({
-        key,
-        profile: status.profile,
-        kind: 'workflow-approval',
-        title: status.title,
-        workflowId: status.workflowId,
-        runId: status.runId,
-        nodeId,
-        executionId,
-      })
-    }
-  }
   return actions
 }
 
-async function copyApprovalCommand(action: Extract<GlobalPendingAction, { kind: 'chat-approval' | 'group-approval' }>) {
+async function copyApprovalCommand(action: Extract<GlobalPendingAction, { kind: 'chat-approval' }>) {
   const copied = await copyToClipboard(action.pending.command)
   if (!copied) {
     message.error(t('chat.copyFailed'))
@@ -186,7 +120,7 @@ async function copyApprovalCommand(action: Extract<GlobalPendingAction, { kind: 
   copiedCommandKey.value = action.key
 }
 
-function approvalCommand(action: Extract<GlobalPendingAction, { kind: 'chat-approval' | 'group-approval' }>) {
+function approvalCommand(action: Extract<GlobalPendingAction, { kind: 'chat-approval' }>) {
   if (!action.pending.command) return null
   return h('div', { class: 'global-approval-command studio-surface' }, [
     h('div', { class: 'global-approval-command-header' }, [
@@ -201,11 +135,11 @@ function approvalCommand(action: Extract<GlobalPendingAction, { kind: 'chat-appr
   ])
 }
 
-function interactionCountdown(action: Extract<GlobalPendingAction, { kind: 'chat-approval' | 'chat-clarify' | 'group-approval' | 'group-clarify' }>) {
+function interactionCountdown(action: Extract<GlobalPendingAction, { kind: 'chat-approval' | 'chat-clarify' }>) {
   return h(PendingInteractionCountdown, { deadline: action.pending.countdownDeadline })
 }
 
-function approvalButtons(action: Extract<GlobalPendingAction, { kind: 'chat-approval' | 'group-approval' }>) {
+function approvalButtons(action: Extract<GlobalPendingAction, { kind: 'chat-approval' }>) {
   const pending = action.pending
   const choices: ApprovalChoice[] = pending.isMemoryWrite ? ['once', 'deny'] : pending.choices
   const labels: Record<ApprovalChoice, string> = {
@@ -224,20 +158,19 @@ function approvalButtons(action: Extract<GlobalPendingAction, { kind: 'chat-appr
   }, { default: () => labels[choice] })))
 }
 
-async function submitApproval(action: Extract<GlobalPendingAction, { kind: 'chat-approval' | 'group-approval' }>, choice: ApprovalChoice) {
+async function submitApproval(action: Extract<GlobalPendingAction, { kind: 'chat-approval' }>, choice: ApprovalChoice) {
   if (submitting[action.key]) return
   submitting[action.key] = true
   try {
-    if (action.kind === 'chat-approval') await chatStore.respondApprovalFor(action.pending.sessionId, action.pending.approvalId, choice)
-    else await groupChatStore.respondApprovalFor(action.pending.roomId, action.pending.approvalId, choice)
+    await chatStore.respondApprovalFor(action.pending.sessionId, action.pending.approvalId, choice)
   } catch (error) {
-    message.error(action.kind === 'chat-approval' ? t('chat.approvalSendFailed') : error instanceof Error ? error.message : String(error))
+    message.error(t('chat.approvalSendFailed'))
   } finally {
     submitting[action.key] = false
   }
 }
 
-function clarifyContent(action: Extract<GlobalPendingAction, { kind: 'chat-clarify' | 'group-clarify' }>) {
+function clarifyContent(action: Extract<GlobalPendingAction, { kind: 'chat-clarify' }>) {
   return h('div', { class: 'global-clarify-content' }, [
     interactionCountdown(action),
     h('div', { class: 'global-clarify-question' }, action.pending.question),
@@ -262,27 +195,14 @@ function clarifyContent(action: Extract<GlobalPendingAction, { kind: 'chat-clari
   ])
 }
 
-async function submitClarify(action: Extract<GlobalPendingAction, { kind: 'chat-clarify' | 'group-clarify' }>) {
+async function submitClarify(action: Extract<GlobalPendingAction, { kind: 'chat-clarify' }>) {
   const response = (clarifyDrafts[action.key] || '').trim()
   if (!response || submitting[action.key]) return
   submitting[action.key] = true
   try {
-    if (action.kind === 'chat-clarify') await chatStore.respondToClarifyFor(action.pending.sessionId, action.pending.clarifyId, response)
-    else await groupChatStore.respondClarifyFor(action.pending.roomId, action.pending.clarifyId, response)
+    await chatStore.respondToClarifyFor(action.pending.sessionId, action.pending.clarifyId, response)
   } catch (error) {
-    message.error(action.kind === 'chat-clarify' ? t('chat.clarifySendFailed') : error instanceof Error ? error.message : String(error))
-  } finally {
-    submitting[action.key] = false
-  }
-}
-
-async function submitWorkflowApproval(action: Extract<GlobalPendingAction, { kind: 'workflow-approval' }>, approved: boolean) {
-  if (submitting[action.key]) return
-  submitting[action.key] = true
-  try {
-    await approveWorkflowNode(action.workflowId, action.runId, action.nodeId, approved, action.executionId, action.profile)
-  } catch (error) {
-    message.error(error instanceof Error ? error.message : String(error))
+    message.error(t('chat.clarifySendFailed'))
   } finally {
     submitting[action.key] = false
   }
@@ -291,7 +211,6 @@ async function submitWorkflowApproval(action: Extract<GlobalPendingAction, { kin
 function openPendingSource(action: GlobalPendingAction) {
   if (action.kind === 'chat-approval' || action.kind === 'chat-clarify') {
     const sessionId = action.pending.sessionId
-    if (sessionId.startsWith('person-main-')) { void router.push({ name: 'hermes.person', query: { session: sessionId } }); return }
     const session = chatStore.sessions.find(item => item.id === sessionId)
     void router.push({
       name: (action.pending.sessionSource || session?.source) === 'global_agent' ? 'hermes.globalAgentSession' : 'hermes.session',
@@ -299,18 +218,10 @@ function openPendingSource(action: GlobalPendingAction) {
     })
     return
   }
-  if (action.kind === 'group-approval' || action.kind === 'group-clarify') {
-    void router.push({ name: 'hermes.groupChatRoom', params: { roomId: action.pending.roomId } })
-    return
-  }
-  void router.push({
-    name: 'hermes.workflow',
-    query: { profile: action.profile, workflowId: action.workflowId, runId: action.runId, nodeId: action.nodeId, executionId: action.executionId },
-  })
 }
 
 function systemNotificationCopy(action: GlobalPendingAction): { title: string; body: string } {
-  const clarify = action.kind === 'chat-clarify' || action.kind === 'group-clarify'
+  const clarify = action.kind === 'chat-clarify'
   return {
     title: t(clarify ? 'settings.display.approvalNotificationClarifyTitle' : 'settings.display.approvalNotificationTitle'),
     body: t('settings.display.approvalNotificationBody'),
@@ -320,24 +231,13 @@ function systemNotificationCopy(action: GlobalPendingAction): { title: string; b
 function pendingSourceClickUrl(action: GlobalPendingAction): string {
   const profileQuery = `?profile=${encodeURIComponent(action.profile)}`
   if (action.kind === 'chat-approval' || action.kind === 'chat-clarify') {
-    if (action.pending.sessionId.startsWith('person-main-')) return `/person?session=${encodeURIComponent(action.pending.sessionId)}`
     const sessionId = encodeURIComponent(action.pending.sessionId)
     const session = chatStore.sessions.find(item => item.id === action.pending.sessionId)
     return (action.pending.sessionSource || session?.source) === 'global_agent'
       ? `/hermes/global-agent/session/${sessionId}${profileQuery}`
       : `/hermes/session/${sessionId}${profileQuery}`
   }
-  if (action.kind === 'group-approval' || action.kind === 'group-clarify') {
-    return `/hermes/group-chat/room/${encodeURIComponent(action.pending.roomId)}${profileQuery}`
-  }
-  const query = new URLSearchParams({
-    profile: action.profile,
-    workflowId: action.workflowId,
-    runId: action.runId,
-    nodeId: action.nodeId,
-    ...(action.executionId ? { executionId: action.executionId } : {}),
-  })
-  return `/hermes/workflow?${query.toString()}`
+  return ''
 }
 
 function notifyPendingAction(action: GlobalPendingAction) {
@@ -351,9 +251,8 @@ function notifyPendingAction(action: GlobalPendingAction) {
 }
 
 function notificationTitle(action: GlobalPendingAction, clarify: boolean) {
-  const showProfile = action.kind === 'workflow-approval' || ((action.kind === 'chat-approval' || action.kind === 'chat-clarify')
-    && !action.pending.sessionId.startsWith('person-main-'))
-  const source = showProfile ? `${action.profile} · ${action.title}` : action.title
+  // Every remaining action is a Hermes chat action, so the profile is always shown.
+  const source = `${action.profile} · ${action.title}`
   return h('button', {
     type: 'button',
     class: 'global-pending-title',
@@ -366,14 +265,12 @@ function showPendingInteractionExpired() {
 }
 
 function createGlobalNotification(action: GlobalPendingAction): NotificationReactive {
-  const clarify = action.kind === 'chat-clarify' || action.kind === 'group-clarify'
+  const clarify = action.kind === 'chat-clarify'
   return notification.create({
     title: () => notificationTitle(action, clarify),
     content: clarify
       ? () => clarifyContent(action)
-      : action.kind === 'workflow-approval'
-        ? () => h('div', { class: 'global-approval-content' }, t('workflow.status.pending_approval'))
-        : () => h('div', { class: 'global-approval-content' }, [
+      : () => h('div', { class: 'global-approval-content' }, [
             interactionCountdown(action),
             action.pending.description
               ? h('div', { class: 'global-approval-description' }, action.pending.description)
@@ -385,12 +282,7 @@ function createGlobalNotification(action: GlobalPendingAction): NotificationReac
           size: 'small', type: 'primary', disabled: !(clarifyDrafts[action.key] || '').trim(),
           loading: submitting[action.key], onClick: () => void submitClarify(action),
         }, { default: () => t('chat.clarifySubmit') })
-      : action.kind === 'workflow-approval'
-        ? () => h('div', { class: 'global-pending-actions' }, [
-            h(NButton, { size: 'small', type: 'error', secondary: true, loading: submitting[action.key], onClick: () => void submitWorkflowApproval(action, false) }, { default: () => t('chat.approvalDeny') }),
-            h(NButton, { size: 'small', type: 'primary', loading: submitting[action.key], onClick: () => void submitWorkflowApproval(action, true) }, { default: () => t('common.confirm') }),
-          ])
-        : () => approvalButtons(action),
+      : () => approvalButtons(action),
     duration: 0,
     closable: false,
   })
@@ -451,8 +343,6 @@ watch(pendingActions, actions => {
 onMounted(() => {
   if (!getChatRunSocket()) connectChatRun(profilesStore.activeProfileName)
   window.addEventListener(PENDING_INTERACTION_EXPIRED_EVENT, showPendingInteractionExpired)
-  window.addEventListener('hermes:workflow-approval-visible', handleVisibleWorkflowApproval)
-  void groupChatStore.connect().catch(() => undefined)
   loadApprovalSoundSetting()
 })
 
@@ -463,29 +353,14 @@ const stopChatInbox = observeAccountPending<PendingInboxEvent>('/chat-run', chat
   }
   chatStore.restorePendingInbox(events)
 })
-const stopWorkflowInbox = observeAccountPending<PendingWorkflowApprovals>('/workflow', applyWorkflowStatus, statuses => {
-  workflowStatuses.clear()
-  for (const status of statuses) {
-    if (status.runId) {
-      for (const { nodeId, executionId } of status.pendingApprovals) {
-        announcedKeys.add(workflowApprovalKey(status.workflowId, status.runId, nodeId, executionId))
-      }
-    }
-    applyWorkflowStatus(status)
-  }
-})
 watch(() => profilesStore.activeProfileName, loadApprovalSoundSetting)
 
 onUnmounted(() => {
   window.removeEventListener(PENDING_INTERACTION_EXPIRED_EVENT, showPendingInteractionExpired)
-  window.removeEventListener('hermes:workflow-approval-visible', handleVisibleWorkflowApproval)
-  visibleWorkflowApprovalKeys.clear()
   settingsLoadGeneration++
   pendingSoundKeys.clear()
   pendingNotificationKeys.clear()
   stopChatInbox()
-  stopWorkflowInbox()
-  groupChatStore.disconnect()
   for (const { notification: handle } of handles.values()) handle.destroy()
   handles.clear()
 })

@@ -34,9 +34,6 @@ import { groupCompletedToolsByRun } from "./tool-run-grouping";
 import { useMessageSelection } from './useMessageSelection';
 import type { MessageSelectionRow } from './message-selection';
 import { desktopBridge } from '@/utils/desktop-bridge';
-import type { PersonFlow } from '@/api/person';
-import PersonFlowConversationCard from '../person/PersonFlowConversationCard.vue';
-import { personFlowMessageRows } from '../person/person-flow-message-rows';
 
 const props = withDefaults(defineProps<{
   userLabel?: string
@@ -47,14 +44,12 @@ const props = withDefaults(defineProps<{
   approvalPortalToBody?: boolean
   scrollScope?: string
   selectionActionsTarget?: HTMLElement | null
-  collaborations?: PersonFlow[]
 }>(), {
   approvalPortalToBody: false,
   hideToolCalls: false,
   scrollScope: "chat",
   selectionActionsTarget: null,
 })
-const emit = defineEmits<{openCollaboration:[flow:PersonFlow]}>()
 
 const chatStore = useChatStore();
 const profilesStore = useProfilesStore();
@@ -227,7 +222,7 @@ const showEmptyConversation = computed(() => {
   return !chatStore.isLoadingMessages && !isRunIndicatorActive.value
     && !!session && (session.messagesLoaded === true || session.isLocalOnly === true)
     && !session.hasMoreBefore
-    && chatStore.messages.length === 0 && !props.collaborations?.length && (session.messageTotal ?? session.messageCount ?? 0) === 0;
+    && chatStore.messages.length === 0 && (session.messageTotal ?? session.messageCount ?? 0) === 0;
 });
 
 function assistantMessageBody(message: Message): string {
@@ -307,7 +302,7 @@ const {
   supported: supportsMessageSelection, unavailable: selectionUnavailable, rows: selectionRows,
   start: startSelection, cancel: cancelSelection, toggle: toggleSelection, remove: deleteSelectedMessages,
 } = useMessageSelection(displayMessagesWithForkDivider);
-const messageRows = computed(() => personFlowMessageRows(selectionRows.value,props.collaborations || [],!chatStore.activeSession?.personFlows?.timeline && !!chatStore.activeSession?.hasMoreBefore));
+const messageRows = computed(() => selectionRows.value);
 const showDeleteConfirmation = ref(false);
 watch(selecting, value => { if (!value) showDeleteConfirmation.value = false; });
 const selectionMenu = ref({ show: false, x: 0, y: 0 });
@@ -847,8 +842,7 @@ defineExpose({
         </div>
       </template>
       <template #item="{ message: row }">
-        <PersonFlowConversationCard v-if="row.flow" :flow="row.flow" @open="emit('openCollaboration',$event)" />
-        <div v-else @contextmenu="openSelectionMenu" @click.capture="handleSelectionRowClick($event, row)" :class="{
+        <div @contextmenu="openSelectionMenu" @click.capture="handleSelectionRowClick($event, row)" :class="{
           'message-selection-row': selecting && row.group,
           'message-selection-user': selecting && row.group?.kind === 'message' && ['user', 'command'].includes(row.messages[0]?.role),
           'is-selected': row.group && selectedMessages.has(row.group.id),
