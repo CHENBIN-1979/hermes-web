@@ -72,7 +72,7 @@ const DEFAULTS: Record<AgentStatusId, Omit<AgentStatusRecord, 'updatedAt'>> = {
   'ekko-agent': {
     id: 'ekko-agent',
     name: 'Ekko',
-    provider: 'Ekko Studio',
+    provider: 'Hermes Web',
     kind: 'built-in',
     installed: true,
     version: '',

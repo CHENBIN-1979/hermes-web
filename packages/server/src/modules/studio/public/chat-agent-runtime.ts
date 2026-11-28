@@ -1,5 +1,5 @@
 // hermes-web v0.2: the chat runtime is Hermes Agent's bridge only.
-// Upstream Ekko Studio also dispatched to the built-in Ekko agent and to
+// Upstream Hermes Web also dispatched to the built-in Ekko agent and to
 // external coding agents (claude/codex/cursor/...); those runtimes were
 // removed from this fork, so the facade keeps just the Agent Bridge wiring.
 

@@ -3,6 +3,21 @@
 Fork of EKKOLearnAI/ekko-studio stripped to a Hermes-Agent-only web UI.
 Each version: build green → local acceptance (login/API/real chat + Hermes state byte-identity) → tag + GitHub Release.
 
+## v0.4 — 2026-11-27 (prerelease)
+
+### Changed (rebrand)
+- Product name `Ekko Studio` → **Hermes Web** everywhere user-visible: window/tab title, PWA manifest, login page, i18n (12 locales), chat-context prompt strings (`runs/prompt.ts`, `chat-run.ts` session banners), agent-status provider, OpenRouter attribution headers, GitHub/privacy links. Dormant code symbols (`ekko-agent` session types, MCP tool names, `/api/studio/*` paths) intentionally unchanged.
+- New app icon: dark rounded square + orange `H` (logo.png 1024² + favicon.ico 64²), replacing the Ekko logo.
+- `package.json` name `ekko-studio` → `hermes-web` (`package-info` whitelist extended so health/update keep reading the version).
+- Removed the `Ekko` entry from the new-chat agent picker (`AGENT_OPTIONS`).
+- Rewrote `README.md` (concise, Chinese): features, install, env vars (the three opt-in safety switches), per-version delta table vs upstream, license note. Deleted upstream `README_zh.md`.
+
+### Added
+- `install.sh` (node>=23 check → npm ci → build → npm link) and `start.sh` (no-link launcher). Both wrap the existing `hermes-web-ui` CLI (start/stop/status/reset-default-login, default port 8648).
+
+### Verified
+- vue-tsc 0 / vite build 0; served `<title>Hermes Web</title>`; login + chat pages contain zero `Ekko` strings; real chat `output: OK`; 15 Hermes config/env/auth files byte-identical.
+
 ## v0.3 — 2026-11-27 (prerelease)
 
 ### Removed

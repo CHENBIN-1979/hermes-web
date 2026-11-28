@@ -202,7 +202,7 @@ export async function handleUpdate(ctx: any) {
     ctx.status = 409
     ctx.body = {
       success: false,
-      message: 'Ekko Studio update is already in progress',
+      message: 'Hermes Web update is already in progress',
     }
     return
   }
@@ -213,7 +213,7 @@ export async function handleUpdate(ctx: any) {
     ctx.body = {
       success: false,
       code: DOCKER_ENVIRONMENT_CODE,
-      message: 'Ekko Studio update is not available inside Docker. '
+      message: 'Hermes Web update is not available inside Docker. '
         + 'Please pull a new image and recreate the container:\n\n'
         + '  docker compose pull\n'
         + '  docker compose up -d --force-recreate',

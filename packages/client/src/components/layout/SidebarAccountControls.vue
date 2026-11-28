@@ -130,7 +130,7 @@ function handleUpdateClick() {
         <div class="version-links">
           <a
             class="sidebar-footer-link"
-            href="https://github.com/EKKOLearnAI/ekko-studio"
+            href="https://github.com/CHENBIN-1979/hermes-web"
             target="_blank"
             rel="noopener noreferrer"
             title="GitHub"

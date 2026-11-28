@@ -1,7 +1,7 @@
 // hermes-web v0.2: inlined from the removed ekko-agent package; OpenRouter attribution headers.
 export const OPENROUTER_APP_HEADERS = {
-  'HTTP-Referer': 'https://ekkostudio.xyz',
-  'X-OpenRouter-Title': 'Ekko Studio',
+  'HTTP-Referer': 'https://github.com/CHENBIN-1979/hermes-web',
+  'X-OpenRouter-Title': 'Hermes Web',
   'X-OpenRouter-Categories': 'cli-agent,personal-agent',
 } as const
 

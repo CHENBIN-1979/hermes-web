@@ -4,7 +4,6 @@ import type { StudioAgent } from '@/api/studio/agents'
 import { setPluginAgentMetadata } from './agent-catalog'
 // Keep every Agent picker in the same order as single chat.
 export const AGENT_OPTIONS = reactive<Array<{ label: string; value: 'hermes' | ChatCodingAgentId }>>([
-  { label: 'Ekko', value: 'ekko-agent' },
   { label: 'Hermes', value: 'hermes' },
   { label: 'Claude', value: 'claude-code' },
   { label: 'Codex', value: 'codex' },
