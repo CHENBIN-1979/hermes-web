@@ -6,6 +6,7 @@ import { studioAgentRoutes } from '../modules/studio/routes/agents'
 import type { Context, Next } from 'koa'
 import './hermes-ops-adapter'
 import './agent-log-adapter'
+import './session-agent-runtime-adapter'
 import './agent-profile-adapter'
 import './authorized-provider-adapter'
 import './chat-agent-runtime-adapter'
@@ -14,15 +15,11 @@ import { healthRoutes } from './health'
 import { updateRoutes } from './update'
 import { themeRoutes } from '../modules/studio/routes/theme'
 import { navigationRoutes } from '../modules/studio/routes/navigation'
-import { announcementRoutes } from '../modules/studio/routes/announcements'
-import { appConnectionRoutes, appRelayRoutes } from './app-relay'
-import { socialMessageRoutes } from '../modules/studio/routes/social-messages'
 
 // Studio and agent route modules composed into one HTTP application.
 // hermes-web v0.2: Ekko agent, coding agents, studio plugin center, group
 // chat, desktop pet (person), petdex/pets and MCU routes were removed.
 import { uploadRoutes } from '../modules/studio/routes/upload'
-import { appUploadRoutes } from '../modules/studio/routes/app-upload'
 import { authPublicRoutes, authProtectedRoutes } from '../modules/studio/routes/auth'
 
 import { sessionRoutes } from '../modules/studio/routes/sessions'
@@ -51,8 +48,6 @@ import { cronHistoryRoutes } from '../modules/hermes/routes/cron-history'
 import { kanbanRoutes } from '../modules/hermes/routes/kanban'
 import { ttsRoutes, ttsProtectedRoutes } from '../modules/studio/routes/tts'
 import { sttProtectedRoutes } from '../modules/studio/routes/stt'
-import { jevRoutes } from '../modules/studio/routes/jev'
-import { mediaRoutes } from '../modules/studio/routes/media'
 import { chatRunRoutes } from '../modules/studio/routes/chat-run'
 import { chatWebhookPublicRoutes, chatWebhookRoutes } from '../modules/studio/routes/chat-webhooks'
 import { performanceMonitorRoutes } from '../modules/studio/routes/performance-monitor'
@@ -89,16 +84,11 @@ export function registerRoutes(app: any, authMiddleware: Array<(ctx: Context, ne
   app.use(authProtectedRoutes.routes())
   app.use(studioAgentRoutes.routes())
   app.use(desktopBrowserRoutes.routes())
-  app.use(appConnectionRoutes.routes())
   app.use(uploadRoutes.routes())
-  app.use(appUploadRoutes.routes())
   app.use(updateRoutes.routes())           // Must be before proxy (proxy catch-all matches everything)
   app.use(agentStatusRoutes.routes())
   app.use(themeRoutes.routes())
   app.use(navigationRoutes.routes())
-  app.use(announcementRoutes.routes())
-  app.use(appRelayRoutes.routes())
-  app.use(socialMessageRoutes.routes())
   app.use(sessionRoutes.routes())
   app.use(modelApiRoutes.routes())
   app.use(sessionShareRoutes.routes())
@@ -127,8 +117,6 @@ export function registerRoutes(app: any, authMiddleware: Array<(ctx: Context, ne
   app.use(kanbanRoutes.routes())
   app.use(ttsProtectedRoutes.routes())
   app.use(sttProtectedRoutes.routes())
-  app.use(jevRoutes.routes())
-  app.use(mediaRoutes.routes())
   app.use(performanceMonitorRoutes.routes())
   app.use(journeyRoutes.routes())
   app.use(mcpRoutes.routes())                   // MCP management

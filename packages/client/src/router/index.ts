@@ -154,22 +154,10 @@ const router = createRouter({
       meta: { hermesConfig: true },
     },
     {
-      path: '/social-messages',
-      redirect: {
-        name: 'hermes.connections',
-        query: { view: 'messages' },
-      },
-    },
-    {
       path: '/hermes/terminal',
       name: 'hermes.terminal',
       component: () => import('@/views/hermes/TerminalView.vue'),
       meta: { requiresSuperAdmin: true },
-    },
-    {
-      path: '/hermes/connections',
-      name: 'hermes.connections',
-      component: () => import('@/views/hermes/ChatView.vue'),
     },
     {
       path: '/studio/agents',

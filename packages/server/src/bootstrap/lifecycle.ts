@@ -3,9 +3,7 @@ import { closeDb } from '../modules/studio/infrastructure/database'
 import { logger } from '../modules/studio/public/logging'
 import { shutdownLocalSttRuntime } from '../modules/studio/services/voice/stt/local-model-manager'
 import { stopOutboundRelayClient } from '../modules/studio/public/global-agent'
-import { stopAppRelayClient } from '../modules/studio/services/app-relay/client'
 import { stopChatWebhookDispatcher } from '../modules/studio/services/webhooks'
-import { shutdownSocialMessageRuntimes } from '../modules/studio/services/social-messages'
 
 const DEFAULT_SHUTDOWN_FORCE_EXIT_MS = 10_000
 const DEFAULT_DESKTOP_SHUTDOWN_FORCE_EXIT_MS = 10_000
@@ -126,7 +124,6 @@ export function createShutdownHandler(
 
         // hermes-web v0.2: DSH plugin/management hosts removed with coding-agents.
         await runShutdownStep('Local STT runtime', shutdownLocalSttRuntime)
-        await runShutdownStep('Social message runtimes', shutdownSocialMessageRuntimes)
 
         // Stop accepting/routing chat work before stopping the bridge. This
         // lets ChatRunSocket release claimed background completions while the
@@ -151,7 +148,6 @@ export function createShutdownHandler(
         }
 
         await runShutdownStep('Outbound relay clients', () => stopOutboundRelayClient())
-        await runShutdownStep('App relay clients', () => stopAppRelayClient())
 
         // Disconnect Socket.IO before HTTP server to prevent hanging, and wait
         // for adapter/namespace cleanup instead of racing process.exit().

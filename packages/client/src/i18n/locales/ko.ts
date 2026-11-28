@@ -3,7 +3,6 @@ import { personMessages } from '../person-messages'
 import { remoteDeviceMessages } from '../remote-device-messages'
 import { themePresetMessages } from '../theme-preset-locales'
 import { themeAppearanceMessages } from '../theme-appearance-locales'
-import { socialMessagesKo } from '../social-messages-locales'
 
 export default {
   navigation: navigationMessages['ko'],
@@ -420,7 +419,6 @@ export default {
     "serverConfigHint": "stdio에는 command/args/env를, 원격 MCP에는 type: streamable_http와 url/headers를 사용하세요.",
     "missingCommand": "비어 있지 않은 command가 필요합니다"
   },
-  socialMessages: socialMessagesKo,
   browser: {
     recentDownloads: "최근 다운로드",
     fullDownloadHistory: "전체 다운로드 기록",

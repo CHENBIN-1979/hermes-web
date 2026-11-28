@@ -3,6 +3,21 @@
 Fork of EKKOLearnAI/ekko-studio stripped to a Hermes-Agent-only web UI.
 Each version: build green → local acceptance (login/API/real chat + Hermes state byte-identity) → tag + GitHub Release.
 
+## v0.3 — 2026-11-27 (prerelease)
+
+### Removed
+- Server: `media` (1061 LOC grok-video/MiniMax proxy, 0 client callers), `jev` + `services/jev` + `browser/jev` (Ekko memory-chain), `app-connections` / `app-relay` routes + local relay server startup + cloud host restore, `app-upload`, `push-registration`, `social-messages` (116 K service), `announcements`, `services/devices` (orphan dir). 296 endpoints / 42 tags remain (was 334 / 48).
+- Client: `views/social-messages/`, `components/hermes/connections/` (ConnectionsPanel, AppConnectionsPanel, RemoteDevicesPanel), `StudioAnnouncementPrompt.vue`, `JevSettingsPanel.vue`, `api/studio/{announcements,app-connections,app-relay,jev,social-messages}.ts`, `i18n/social-messages*`, connections/agents content-modes in ChatView/ChatPanel, connections nav rail entry, JEV tab in ModelsView. 13 files, ~5160 lines.
+
+### Fixed
+- **Latent v0.2 regression**: the v0.2 assembly surgery orphaned `bootstrap/session-agent-runtime-adapter.ts` (a side-effect registrar whose importer was deleted), so `/api/studio/sessions/hermes/groups` returned 500 `Studio session agent runtime has not been configured` and the History page silently showed no sessions since v0.2 (v0.2 acceptance only checked "no white screen", not content). Restored the adapter (coding-agent hooks are no-op stubs — coding agents were removed from this fork). History now lists sessions (137 default / 15 plc). A full sweep of `bootstrap/*.ts` side-effect modules found no other orphans.
+
+### Kept dormant (no HTTP entry; cannot pair or fire)
+- `services/app-relay` internals, notifications push, session-shares, App JWT branch in auth — all deeply woven into `chat-run` / `sessions` / `middleware/auth`; hard-removal risk outweighed benefit for a dormant path.
+
+### Verified
+- vue-tsc 0 / vite build 0 / server tsc 0; 977 `@/` imports, 0 dangling; login 200 + real chat `output: OK`; sidebar reduced to chat/history/models/usage/api-relay/settings; 15 Hermes config/env/auth files byte-identical after boot + login + chat.
+
 ## v0.2 — 2026-11-27 (prerelease)
 
 ### Removed

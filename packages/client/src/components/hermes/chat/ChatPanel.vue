@@ -89,7 +89,7 @@ import {
 
 const props = withDefaults(defineProps<{
   standalone?: boolean;
-  contentMode?: "chat" | "connections" | "agents" | "models";
+  contentMode?: "chat" | "models";
   initialComposerText?: string;
   composerPersistDraft?: boolean;
 }>(), {
@@ -102,7 +102,6 @@ const props = withDefaults(defineProps<{
 provide('hermesWorkspaceFilePreview', true);
 
 const SessionTasksDrawer = defineAsyncComponent(async () => (await import('@/components/hermes/tasks/SessionTasksDrawer.vue')).default);
-const ConnectionsPanel = defineAsyncComponent(async () => (await import('@/components/hermes/connections/ConnectionsPanel.vue')).default);
 const ModelsPanel = defineAsyncComponent(async () => (await import('@/views/hermes/ModelsView.vue')).default);
 const WorkspaceDiffPreview = defineAsyncComponent(async () => (await import('@/components/hermes/files/WorkspaceDiffPreview.vue')).default);
 const FilePreview = defineAsyncComponent(async () => (await import('@/components/hermes/files/FilePreview.vue')).default);
@@ -2501,7 +2500,7 @@ watch([isEmptySingleChat, () => route.fullPath], ([empty]) => {
     >
       <template #header>
         <PageSidebarNav
-          :active="contentMode === 'connections' ? 'connections' : contentMode === 'agents' ? 'agents' : contentMode === 'models' ? 'models' : chatStore.runtimeMode === 'global_agent' ? 'global' : 'chat'"
+          :active="contentMode === 'models' ? 'models' : chatStore.runtimeMode === 'global_agent' ? 'global' : 'chat'"
           :primary-label="t('chat.newChat')"
           @primary="openNewChatPage"
         >
@@ -2953,9 +2952,6 @@ watch([isEmptySingleChat, () => route.fullPath], ([empty]) => {
       class="chat-main"
       :class="{ 'chat-main--sidebar-collapsed': !pageSidebarExpanded }"
     >
-      <ConnectionsPanel
-        v-if="contentMode === 'connections'"
-      />
       <ModelsPanel
         v-if="contentMode === 'models'"
       />

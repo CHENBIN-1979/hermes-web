@@ -34,12 +34,6 @@ import {
   stopLanDiscoveryResponder,
 } from './lan-discovery'
 import { startGlobalAgentServer } from '../modules/studio/public/global-agent'
-import { startLocalAppRelayServer } from '../modules/studio/services/app-relay/server'
-import {
-  hasPendingCloudAppConnectionRevocations,
-  listAppConnections,
-} from '../modules/studio/repositories/app-connections-store'
-import { ensureAppRelayHostClient } from '../modules/studio/services/app-relay/connection'
 import { logger } from '../modules/studio/public/logging'
 import { createStaticCompressionMiddleware } from '../modules/studio/middleware/static-compression'
 import { getStaticCacheControl, SPA_ENTRY_CACHE_CONTROL } from '../modules/studio/middleware/static-cache'
@@ -533,14 +527,8 @@ export async function bootstrap() {
     return null
   })
   additionalShutdownSteps.push({ name: 'Mobile terminal PTY sessions', close: () => mobileTerminal.close() })
-  startLocalAppRelayServer(io, { localBaseUrl: loopbackBaseUrl })
-  console.log('[bootstrap] local App relay server ready')
-  if (
-    listAppConnections().some(connection => connection.connection_type === 'cloud')
-    || hasPendingCloudAppConnectionRevocations()
-  ) {
-    void ensureAppRelayHostClient().catch(err => logger.warn(err, '[app-relay] cloud host restore failed'))
-  }
+  // hermes-web v0.3: local App relay server + cloud host restore removed
+  // (Little Box App ecosystem not part of the Hermes-only fork).
 
   // hermes-web v0.2: group agent relay, workflow runtime/scheduler, Studio
   // plugin host, person task runtime, workflow/pet-state/person-presence

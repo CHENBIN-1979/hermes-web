@@ -7,6 +7,13 @@ import { getBaseUrlValue, getApiKey } from '../client'
 import type { ChatCodingAgentId } from '../coding-agents'
 import type { ProviderApiMode } from './provider-api-mode'
 
+// The client bundle is ESM, so `require` is never defined at runtime: the
+// profile lookup in connectChatRun() always throws into its catch and uses the
+// localStorage fallback. This local declaration keeps that behaviour and the
+// type-check independent of the deleted social-messages/connections modules,
+// which used to pull @types/node into the program via `import QRCode from 'qrcode'`.
+declare const require: (id: string) => { useProfilesStore: () => { activeProfileName?: string | null } }
+
 export type ContentBlock =
   | { type: 'text'; text: string }
   | { type: 'image'; name: string; path: string; media_type: string; context?: string; video_frame?: boolean }

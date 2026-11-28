@@ -3,7 +3,6 @@ import { personMessages } from '../person-messages'
 import { remoteDeviceMessages } from '../remote-device-messages'
 import { themePresetMessages } from '../theme-preset-locales'
 import { themeAppearanceMessages } from '../theme-appearance-locales'
-import { socialMessagesZhTw } from '../social-messages'
 
 export default {
   navigation: navigationMessages['zh-TW'],
@@ -420,7 +419,6 @@ export default {
     "serverConfigHint": "本機 MCP 使用 command/args/env；遠端 MCP 使用 type: streamable_http、url 和可選 headers。",
     "missingCommand": "必須包含非空的 command"
   },
-  socialMessages: socialMessagesZhTw,
   browser: {
     recentDownloads: "近期下載記錄",
     fullDownloadHistory: "完整的下載記錄",

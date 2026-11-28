@@ -87,9 +87,6 @@ const RuntimeRestartPrompt = defineAsyncComponent(
   async () =>
     (await import("@/components/layout/RuntimeRestartPrompt.vue")).default,
 );
-const StudioAnnouncementPrompt = defineAsyncComponent(
-  async () => (await import('@/components/layout/StudioAnnouncementPrompt.vue')).default,
-);
 
 const {
   isDark,
@@ -144,7 +141,7 @@ provide(mobileNavigationKey, {
   target: computed(() => !isWideViewport.value && hasNavigationRail.value ? mobileSidebarHost.value : null),
 });
 const hasMobileContextSidebar = computed(() =>
-  false || !['studio.plugins', 'studio.pluginPage', 'studio.pluginAgentSettings', 'hermes.connections', 'hermes.agentManager', 'hermes.models', 'hermes.usage', 'hermes.apiRelay'].includes(String(route.name)),
+  false || !['studio.plugins', 'studio.pluginPage', 'studio.pluginAgentSettings', 'hermes.agentManager', 'hermes.models', 'hermes.usage', 'hermes.apiRelay'].includes(String(route.name)),
 );
 watch([hasNavigationRail, isWideViewport], () => { mobileNavigationOpen.value = false; });
 watch(sessionSearchOpen, (open) => { if (open) mobileNavigationOpen.value = false; });
@@ -164,7 +161,6 @@ const usesPageSidebar = computed(() =>
     "hermes.person",
     "hermes.chat",
     "hermes.session",
-    "hermes.connections",
     "hermes.agentManager",
     "hermes.models",
     "hermes.usage",
@@ -426,9 +422,6 @@ useKeyboard();
           />
           <RuntimeRestartPrompt
             v-if="!isLoginPage && !isStandaloneChatPage && isStoredSuperAdmin()"
-          />
-          <StudioAnnouncementPrompt
-            v-if="!isLoginPage && !isInviteOnlyPage && !isStandaloneChatPage"
           />
         </NNotificationProvider>
       </NDialogProvider>

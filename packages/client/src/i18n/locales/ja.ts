@@ -3,7 +3,6 @@ import { personMessages } from '../person-messages'
 import { remoteDeviceMessages } from '../remote-device-messages'
 import { themePresetMessages } from '../theme-preset-locales'
 import { themeAppearanceMessages } from '../theme-appearance-locales'
-import { socialMessagesJa } from '../social-messages-locales'
 
 export default {
   navigation: navigationMessages['ja'],
@@ -420,7 +419,6 @@ export default {
     "serverConfigHint": "stdio には command/args/env、リモート MCP には type: streamable_http と url/headers を使用します。",
     "missingCommand": "空でない command が必要です"
   },
-  socialMessages: socialMessagesJa,
   browser: {
     recentDownloads: "最近のダウンロード",
     fullDownloadHistory: "すべてのダウンロード履歴",

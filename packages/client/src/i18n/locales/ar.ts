@@ -3,7 +3,6 @@ import { personMessages } from '../person-messages'
 import { remoteDeviceMessages } from '../remote-device-messages'
 import { themePresetMessages } from '../theme-preset-locales'
 import { themeAppearanceMessages } from '../theme-appearance-locales'
-import { socialMessagesAr } from '../social-messages-locales'
 
 export default {
   navigation: navigationMessages['ar'],
@@ -420,7 +419,6 @@ export default {
     "serverConfigHint": "استخدم command/args/env مع stdio، أو type: streamable_http مع url/headers لخادم MCP البعيد.",
     "missingCommand": "يجب تضمين command غير فارغ"
   },
-  socialMessages: socialMessagesAr,
   browser: {
     recentDownloads: "التنزيلات الأخيرة",
     fullDownloadHistory: "سجل التنزيلات الكامل",
